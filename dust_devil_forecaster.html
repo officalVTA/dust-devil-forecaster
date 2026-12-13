@@ -1,0 +1,2922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dust Devil Forecaster</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent-color: #0284c7;
+            --card-bg: rgba(255, 255, 255, 0.90);
+            --card-border: rgba(255, 255, 255, 0.72);
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --subpanel-bg: rgba(248, 250, 252, 0.88);
+            --subpanel-border: #e2e8f0;
+            --input-bg: #ffffff;
+            --input-text: #0f172a;
+            --input-border: #cbd5e1;
+        }
+
+        body.dark-theme {
+            --card-bg: rgba(15, 23, 42, 0.88);
+            --card-border: rgba(71, 85, 105, 0.65);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --subpanel-bg: rgba(30, 41, 59, 0.85);
+            --subpanel-border: #334155;
+            --input-bg: #0f172a;
+            --input-text: #f8fafc;
+            --input-border: #475569;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            color: var(--text-main);
+            overflow-x: hidden;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Adaptive Glass Cards */
+        .glass-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--card-border);
+            box-shadow: 0 20px 45px -15px rgba(3, 45, 85, 0.28);
+            transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+        }
+        .adaptive-subpanel {
+            background: var(--subpanel-bg);
+            border-color: var(--subpanel-border);
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+        .adaptive-input {
+            background-color: var(--input-bg);
+            color: var(--input-text);
+            border-color: var(--input-border);
+        }
+        .theme-text-main { color: var(--text-main); }
+        .theme-text-muted { color: var(--text-muted); }
+
+        /* Custom Range Slider Styling */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.35);
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.12);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--accent-color);
+            cursor: pointer;
+            border: 3px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+        }
+
+        /* Gauge SVG Transition */
+        .gauge-arc {
+            transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.35s ease;
+        }
+
+        /* Sun & Cloud Animations */
+        @keyframes spinSunRays {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        @keyframes pulseSunHalo {
+            0%, 100% { transform: scale(1); opacity: 0.72; }
+            50% { transform: scale(1.1); opacity: 0.96; }
+        }
+        @keyframes driftCloud {
+            0%, 100% { transform: translate(-50%, -50%) translateX(0px); }
+            50% { transform: translate(-50%, -50%) translateX(26px); }
+        }
+        @keyframes twinkleStar {
+            0%, 100% { opacity: 0.25; transform: scale(0.85); }
+            50% { opacity: 1; transform: scale(1.25); }
+        }
+        @keyframes shootingStarStreak {
+            0% {
+                opacity: 0;
+                transform: translate3d(0, 0, 0) scaleX(0.2);
+            }
+            12% {
+                opacity: 1;
+                transform: translate3d(45px, 22px, 0) scaleX(1);
+            }
+            75% {
+                opacity: 0.95;
+                transform: translate3d(260px, 128px, 0) scaleX(1.1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate3d(340px, 168px, 0) scaleX(0.3);
+            }
+        }
+        .sun-rays-spin {
+            animation: spinSunRays 60s linear infinite;
+            transform-origin: center;
+        }
+        .sun-rays-counter {
+            animation: spinSunRays 95s linear infinite reverse;
+            transform-origin: center;
+        }
+        .sun-halo-pulse {
+            animation: pulseSunHalo 5s ease-in-out infinite;
+        }
+        .star-twinkle {
+            animation: twinkleStar var(--twinkle-dur, 3s) ease-in-out infinite;
+            animation-delay: var(--twinkle-delay, 0s);
+        }
+        .shooting-star-el {
+            position: absolute;
+            width: 120px;
+            height: 2px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(186,230,253,0.75) 55%, #ffffff 100%);
+            box-shadow: 0 0 10px 2px rgba(255, 255, 255, 0.85);
+            transform-origin: right center;
+            animation: shootingStarStreak 1.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            pointer-events: none;
+        }
+        .shooting-star-el::after {
+            content: '';
+            position: absolute;
+            right: -1px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 0 12px 4px rgba(224, 242, 254, 0.95);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between relative">
+
+    <!-- Dynamic Sky, Sun/Moon, 185 Twinkling Stars & True Proportional Cloud Deck -->
+    <div id="skyBackdrop" class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <!-- Dynamic Day/Night Sky Gradient -->
+        <div id="skyGradientLayer" class="absolute inset-0 transition-all duration-700" style="background: linear-gradient(180deg, #0369a1 0%, #0284c7 28%, #38bdf8 68%, #bae6fd 92%, #fef3c7 100%);"></div>
+
+        <!-- Nighttime Stars Layer (185 stars) -->
+        <div id="starsContainer" class="absolute inset-0 transition-opacity duration-700 opacity-0"></div>
+
+        <!-- Nighttime Shooting Stars Layer (1 every 5 seconds in random sky positions) -->
+        <div id="shootingStarsContainer" class="absolute inset-0 transition-opacity duration-500 opacity-0 overflow-hidden"></div>
+
+        <!-- Nighttime Moon -->
+        <div id="moonContainer" class="absolute transition-all duration-500 opacity-0" style="left: 20%; top: 16%;">
+            <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-slate-100 shadow-[0_0_40px_12px_rgba(226,232,240,0.45)] flex items-center justify-center">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-slate-200/60 -translate-x-1 -translate-y-1"></div>
+            </div>
+        </div>
+
+        <!-- High-Quality Multi-Layered Sun (Driven by Country Latitude + Date + 24h Time) -->
+        <div id="sunContainer" class="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300" style="left: 68%; top: 18%;">
+            <div id="sunGlow" class="w-60 h-60 sm:w-80 sm:h-80 rounded-full sun-halo-pulse" style="background: radial-gradient(circle, rgba(255,253,230,0.95) 0%, rgba(254,240,138,0.62) 26%, rgba(251,191,36,0.24) 50%, rgba(251,191,36,0) 74%);"></div>
+            <svg class="w-48 h-48 sm:w-64 sm:h-64 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" viewBox="0 0 260 260" fill="none">
+                <defs>
+                    <radialGradient id="sunCoreGrad" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#ffffff"/>
+                        <stop offset="48%" stop-color="#fef9c3"/>
+                        <stop offset="82%" stop-color="#fde047"/>
+                        <stop offset="100%" stop-color="#f59e0b"/>
+                    </radialGradient>
+                    <radialGradient id="sunCoronaGrad" cx="50%" cy="50%" r="50%">
+                        <stop offset="40%" stop-color="#fde047" stop-opacity="0.65"/>
+                        <stop offset="75%" stop-color="#f59e0b" stop-opacity="0.22"/>
+                        <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+                    </radialGradient>
+                    <linearGradient id="rayGrad" x1="130" y1="0" x2="130" y2="260" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#fef08a" stop-opacity="0"/>
+                        <stop offset="50%" stop-color="#fef9c3" stop-opacity="0.6"/>
+                        <stop offset="100%" stop-color="#fef08a" stop-opacity="0"/>
+                    </linearGradient>
+                </defs>
+                <!-- Soft Outer Corona -->
+                <circle cx="130" cy="130" r="88" fill="url(#sunCoronaGrad)"/>
+                <!-- Long Shimmering Sunbeams -->
+                <g class="sun-rays-spin" stroke="url(#rayGrad)" stroke-linecap="round">
+                    <line x1="130" y1="6" x2="130" y2="254" stroke-width="2.5"/>
+                    <line x1="6" y1="130" x2="254" y2="130" stroke-width="2.5"/>
+                    <line x1="42" y1="42" x2="218" y2="218" stroke-width="2"/>
+                    <line x1="218" y1="42" x2="42" y2="218" stroke-width="2"/>
+                </g>
+                <!-- Secondary Fine Corona Rays -->
+                <g class="sun-rays-counter" stroke="#fef08a" stroke-opacity="0.38" stroke-width="1.5" stroke-linecap="round">
+                    <line x1="130" y1="22" x2="130" y2="52"/>
+                    <line x1="130" y1="208" x2="130" y2="238"/>
+                    <line x1="22" y1="130" x2="52" y2="130"/>
+                    <line x1="208" y1="130" x2="238" y2="130"/>
+                    <line x1="54" y1="54" x2="75" y2="75"/>
+                    <line x1="185" y1="185" x2="206" y2="206"/>
+                    <line x1="206" y1="54" x2="185" y2="75"/>
+                    <line x1="75" y1="185" x2="54" y2="206"/>
+                    <line x1="88" y1="30" x2="100" y2="58"/>
+                    <line x1="160" y1="202" x2="172" y2="230"/>
+                    <line x1="230" y1="88" x2="202" y2="100"/>
+                    <line x1="58" y1="160" x2="30" y2="172"/>
+                </g>
+                <!-- Photosphere Rim & Luminous Solar Disc -->
+                <circle cx="130" cy="130" r="46" fill="#f59e0b" fill-opacity="0.38"/>
+                <circle cx="130" cy="130" r="41" fill="url(#sunCoreGrad)"/>
+                <circle cx="130" cy="130" r="35" fill="#ffffff" fill-opacity="0.45"/>
+            </svg>
+        </div>
+
+        <!-- Realistic Drifting Cumulus Cloud Deck (0% = 0 clouds, 50% = 50%, 99% = 99% full coverage) -->
+        <div id="dynamicCloudsContainer" class="absolute inset-0"></div>
+
+        <!-- Overcast Grey Sky Veil (100% Cloud Cover = Full Grey Overcast Sky) -->
+        <div id="overcastOverlay" class="absolute inset-0 transition-opacity duration-300 opacity-0" style="background: linear-gradient(180deg, #475569 0%, #64748b 45%, #94a3b8 85%, #cbd5e1 100%);"></div>
+
+        <!-- Distant Warm Desert Horizon Strip -->
+        <div id="horizonStrip" class="absolute bottom-0 inset-x-0 h-20 transition-opacity duration-500" style="background: linear-gradient(180deg, rgba(254,243,199,0) 0%, rgba(253,230,138,0.48) 65%, rgba(217,119,6,0.28) 100%);"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="relative z-30 border-b border-white/25 bg-slate-950/35 backdrop-blur-md text-white sticky top-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+            <!-- Brand Title & Dusty-Colored Dust Devil Icon -->
+            <div class="flex items-center gap-3">
+                <div id="brandIconBox" class="w-11 h-11 rounded-xl flex items-center justify-center shadow-lg border border-amber-200/50 shrink-0 transition-colors duration-300" style="background-color: var(--accent-color);">
+                    <!-- Warm Sandy/Dusty Ochre-Tan Dust Devil Vortex SVG -->
+                    <svg class="w-7 h-7 drop-shadow" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <defs>
+                            <linearGradient id="dustDevilGrad" x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#f3d2a2"/>
+                                <stop offset="45%" stop-color="#d99b52"/>
+                                <stop offset="100%" stop-color="#a86428"/>
+                            </linearGradient>
+                            <linearGradient id="dustSwirlHighlight" x1="16" y1="12" x2="48" y2="52" gradientUnits="userSpaceOnUse">
+                                <stop offset="0%" stop-color="#fff3db"/>
+                                <stop offset="100%" stop-color="#c6803b"/>
+                            </linearGradient>
+                        </defs>
+                        <path d="M10 14C10 10.5 20 8 32 8C44 8 54 10.5 54 14C54 17.5 44 20 32 20C20 20 10 17.5 10 14Z" fill="url(#dustSwirlHighlight)"/>
+                        <path d="M13 18C18 22 46 22 50 18C48 24 42 27 33 27C23 27 16 24 13 18Z" fill="url(#dustDevilGrad)"/>
+                        <path d="M18 28C23 31 41 31 45 28C43 34 38 36 31 36C24 36 20 33 18 28Z" fill="url(#dustSwirlHighlight)"/>
+                        <path d="M22 37C26 40 38 40 41 37C39 42 35 44 30 44C26 44 23 42 22 37Z" fill="url(#dustDevilGrad)"/>
+                        <path d="M26 45C29 47 35 47 37 45C36 50 34 53 31 55C29 52 27 49 26 45Z" fill="url(#dustSwirlHighlight)"/>
+                        <ellipse cx="31" cy="57" rx="14" ry="3.5" fill="#d99b52" fill-opacity="0.75"/>
+                        <circle cx="19" cy="52" r="2" fill="#f3d2a2" fill-opacity="0.85"/>
+                        <circle cx="44" cy="50" r="2.3" fill="#e6b87a" fill-opacity="0.85"/>
+                        <circle cx="47" cy="34" r="1.7" fill="#f3d2a2" fill-opacity="0.8"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 id="uiTitle" class="text-lg sm:text-xl font-extrabold tracking-tight text-white drop-shadow-sm flex items-center gap-1.5">
+                        <span>Dust Devil Forecaster</span>
+                    </h1>
+                    <p id="uiSubtitle" data-i18n="appSubtitle" class="text-xs text-sky-100/90">Solar-Driven Convective Vortex &amp; Boundary-Layer Model</p>
+                </div>
+            </div>
+
+            <!-- Top-Right Settings Button -->
+            <div class="relative">
+                <button type="button" id="settingsToggleBtn" onclick="toggleSettingsModal()" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/95 hover:bg-white text-slate-900 font-bold text-xs sm:text-sm shadow-md border border-white/50 transition active:scale-95">
+                    <span>⚙️</span>
+                    <span data-i18n="settingsBtn">Settings</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Settings Modal Overlay -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden flex items-start justify-end p-4 sm:p-6 bg-slate-950/45 backdrop-blur-xs" onclick="if(event.target === this) toggleSettingsModal()">
+        <div class="glass-card rounded-2xl w-full max-w-md p-5 sm:p-6 space-y-5 mt-14 shadow-2xl border">
+            <div class="flex items-center justify-between border-b border-slate-200/50 pb-3">
+                <h2 class="text-base sm:text-lg font-extrabold theme-text-main flex items-center gap-2">
+                    <span>⚙️</span>
+                    <span data-i18n="settingsTitle">Forecast Settings</span>
+                </h2>
+                <button type="button" onclick="toggleSettingsModal()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-slate-200/50 theme-text-main font-bold text-lg">✕</button>
+            </div>
+
+            <!-- 1. Light / Dark Mode -->
+            <div class="space-y-2">
+                <label class="text-xs font-bold uppercase tracking-wider theme-text-muted flex items-center gap-1.5">
+                    <span>🌗</span>
+                    <span data-i18n="themeLabel">Appearance Theme</span>
+                </label>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="btnLightMode" onclick="setTheme('light')" class="py-2.5 px-3 rounded-xl border font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+                        <span>☀️</span>
+                        <span data-i18n="lightMode">Light Mode</span>
+                    </button>
+                    <button type="button" id="btnDarkMode" onclick="setTheme('dark')" class="py-2.5 px-3 rounded-xl border font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+                        <span>🌙</span>
+                        <span data-i18n="darkMode">Dark Mode</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. Icon & Accent Color -->
+            <div class="space-y-2">
+                <label class="text-xs font-bold uppercase tracking-wider theme-text-muted flex items-center gap-1.5">
+                    <span>🎨</span>
+                    <span data-i18n="accentColorLabel">Icon &amp; Accent Color</span>
+                </label>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button type="button" onclick="setAccentColor('#0284c7')" class="w-8 h-8 rounded-full border-2 border-white shadow-md hover:scale-110 transition" style="background:#0284c7;" title="Sky Blue"></button>
+                    <button type="button" onclick="setAccentColor('#d97706')" class="w-8 h-8 rounded-full border-2 border-white shadow-md hover:scale-110 transition" style="background:#d97706;" title="Desert Amber"></button>
+                    <button type="button" onclick="setAccentColor('#dc2626')" class="w-8 h-8 rounded-full border-2 border-white shadow-md hover:scale-110 transition" style="background:#dc2626;" title="Crimson Red"></button>
+                    <button type="button" onclick="setAccentColor('#059669')" class="w-8 h-8 rounded-full border-2 border-white shadow-md hover:scale-110 transition" style="background:#059669;" title="Emerald Green"></button>
+                    <button type="button" onclick="setAccentColor('#7c3aed')" class="w-8 h-8 rounded-full border-2 border-white shadow-md hover:scale-110 transition" style="background:#7c3aed;" title="Royal Violet"></button>
+                    <button type="button" onclick="setAccentColor('#ea580c')" class="w-8 h-8 rounded-full border-2 border-white shadow-md hover:scale-110 transition" style="background:#ea580c;" title="Sunset Orange"></button>
+                    <label class="flex items-center gap-1.5 text-xs font-semibold theme-text-muted ml-auto cursor-pointer">
+                        <span>🖌️</span>
+                        <input type="color" id="customColorPicker" value="#0284c7" oninput="setAccentColor(this.value)" class="w-8 h-8 rounded-lg cursor-pointer border-0 bg-transparent">
+                    </label>
+                </div>
+            </div>
+
+            <!-- 3. Temperature Unit (°C / °F) -->
+            <div class="space-y-2">
+                <label class="text-xs font-bold uppercase tracking-wider theme-text-muted flex items-center gap-1.5">
+                    <span>🌡️</span>
+                    <span data-i18n="tempUnitLabel">Temperature Unit</span>
+                </label>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" id="btnUnitC" onclick="setTempUnit('C')" class="py-2 px-3 rounded-xl border font-bold text-xs sm:text-sm transition">°C (Celsius)</button>
+                    <button type="button" id="btnUnitF" onclick="setTempUnit('F')" class="py-2 px-3 rounded-xl border font-bold text-xs sm:text-sm transition">°F (Fahrenheit)</button>
+                </div>
+            </div>
+
+            <!-- 4. Wind Speed Unit (km/h, mph, m/s) -->
+            <div class="space-y-2">
+                <label class="text-xs font-bold uppercase tracking-wider theme-text-muted flex items-center gap-1.5">
+                    <span>💨</span>
+                    <span data-i18n="windUnitLabel">Wind Speed Unit</span>
+                </label>
+                <div class="grid grid-cols-3 gap-2">
+                    <button type="button" id="btnWindKmh" onclick="setWindUnit('kmh')" class="py-2 px-2 rounded-xl border font-bold text-xs sm:text-sm transition">km/h</button>
+                    <button type="button" id="btnWindMph" onclick="setWindUnit('mph')" class="py-2 px-2 rounded-xl border font-bold text-xs sm:text-sm transition">mph</button>
+                    <button type="button" id="btnWindMs" onclick="setWindUnit('ms')" class="py-2 px-2 rounded-xl border font-bold text-xs sm:text-sm transition">m/s</button>
+                </div>
+            </div>
+
+            <!-- 5. Language Selector (105 Languages in Alphabetical Order) -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <label for="languageSelect" class="text-xs font-bold uppercase tracking-wider theme-text-muted flex items-center gap-1.5">
+                        <span>🌍</span>
+                        <span data-i18n="languageLabel">Language (A–Z)</span>
+                    </label>
+                    <span class="font-mono text-[11px] theme-text-muted" id="langCountLabel">105</span>
+                </div>
+                <select id="languageSelect" onchange="setLanguage(this.value)" class="w-full rounded-xl border adaptive-input px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/30"></select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="relative z-10 flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-7 items-start">
+
+            <!-- Left Column: Atmospheric & Surface Controls (7 cols) -->
+            <section class="lg:col-span-7 glass-card rounded-2xl p-5 sm:p-6 space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-200/60 pb-3.5">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold theme-text-main flex items-center gap-2">
+                            <span>🧭</span>
+                            <span data-i18n="controlsHeading">Meteorological &amp; Terrain Inputs</span>
+                        </h2>
+                        <p data-i18n="controlsSubheading" class="text-xs sm:text-sm theme-text-muted">Configure location, date, time of day, solar heating, wind shear, surface, and topography.</p>
+                    </div>
+                    <button type="button" onclick="resetDefaults()" class="text-xs font-bold px-3 py-1.5 rounded-lg border transition flex items-center gap-1 shrink-0" style="color: var(--accent-color); border-color: var(--accent-color); background-color: rgba(2, 132, 199, 0.08);">
+                        <span>🔄</span>
+                        <span data-i18n="resetBtn">Reset</span>
+                    </button>
+                </div>
+
+                <!-- 1. Country (All Sovereign Countries + Flag Emojis) & Date (Month + Day) -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5 adaptive-subpanel p-3.5 rounded-xl border">
+                    <!-- Country Selector (7 cols) -->
+                    <div class="sm:col-span-7 space-y-1.5">
+                        <div class="flex items-center justify-between gap-1">
+                            <label for="countrySelect" class="text-xs font-bold theme-text-main flex items-center gap-1.5">
+                                <span>🌐</span>
+                                <span data-i18n="countryLabel">Country / Latitude</span>
+                            </label>
+                            <span id="countryLatBadge" class="font-mono text-[11px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded border border-sky-200">
+                                36.2°N
+                            </span>
+                        </div>
+                        <input type="text" id="countrySearch" data-i18n-placeholder="countrySearchPlaceholder" placeholder="🔍 Search country..." class="w-full rounded-lg border adaptive-input px-2.5 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/25">
+                        <select id="countrySelect" class="w-full rounded-xl border adaptive-input px-2.5 py-2 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/25 shadow-sm"></select>
+                    </div>
+
+                    <!-- Date Selector: Month & Day (5 cols) -->
+                    <div class="sm:col-span-5 space-y-1.5 flex flex-col justify-between">
+                        <div class="flex items-center justify-between gap-1">
+                            <label class="text-xs font-bold theme-text-main flex items-center gap-1.5">
+                                <span>📅</span>
+                                <span data-i18n="dateLabel">Date (Month &amp; Day)</span>
+                            </label>
+                            <span id="maxSunElevBadge" class="font-mono text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200" title="Max Solar Noon Altitude">
+                                ☀️ Max 76°
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-5 gap-2 pt-0.5">
+                            <select id="monthSelect" aria-label="Month" class="col-span-3 rounded-xl border adaptive-input px-2.5 py-2 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/25 shadow-sm"></select>
+                            <select id="daySelect" aria-label="Day" class="col-span-2 rounded-xl border adaptive-input px-2.5 py-2 text-xs sm:text-sm font-mono font-bold focus:outline-none focus:ring-2 focus:ring-sky-500/25 shadow-sm"></select>
+                        </div>
+                        <div class="flex justify-between items-center text-[11px] font-mono theme-text-muted pt-0.5">
+                            <span id="sunriseSunsetInfo">🌅 05:45 • 🌇 19:20</span>
+                            <span id="solarElevNowBadge">∠ 64°</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Time of Day (Full 24-Hour Cycle: 00:00 - 23:45) -->
+                <div class="space-y-2 adaptive-subpanel p-3.5 rounded-xl border">
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <label for="timeOfDay" class="text-sm font-bold theme-text-main flex items-center gap-1.5">
+                            <span>🕒</span>
+                            <span data-i18n="timeOfDayLabel">Time of Day (24h)</span>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <span id="dayPhaseBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                                ☀️ Afternoon Peak
+                            </span>
+                            <span class="font-mono text-sm font-extrabold px-2.5 py-0.5 rounded-md border adaptive-input">
+                                <span id="timeOfDayVal">14:30</span>
+                            </span>
+                        </div>
+                    </div>
+                    <input type="range" id="timeOfDay" min="0" max="23.75" step="0.25" value="14.5" class="w-full">
+                    <div class="flex justify-between text-[11px] theme-text-muted font-mono">
+                        <span>🌌 00:00</span>
+                        <span>🌅 06:00</span>
+                        <span>☀️ 12:00</span>
+                        <span>🌇 18:00</span>
+                        <span>🌃 23:45</span>
+                    </div>
+                </div>
+
+                <!-- 3. Ambient Air Temperature -->
+                <div class="space-y-2">
+                    <div class="flex justify-between items-center">
+                        <label for="airTemp" class="text-sm font-semibold theme-text-main flex items-center gap-1.5">
+                            <span>🌡️</span>
+                            <span data-i18n="airTempLabel">Ambient Air Temperature</span>
+                        </label>
+                        <div class="flex items-center gap-2">
+                            <span id="airTempSecondaryVal" class="font-mono text-xs theme-text-muted">93 °F</span>
+                            <span class="font-mono text-sm font-bold text-orange-700 bg-orange-50 px-2.5 py-0.5 rounded-md border border-orange-200">
+                                <span id="airTempPrimaryVal">34.0 °C</span>
+                            </span>
+                        </div>
+                    </div>
+                    <input type="range" id="airTemp" min="-5" max="52" step="0.5" value="34.0" class="w-full">
+                    <div class="flex justify-between text-[11px] theme-text-muted font-mono">
+                        <span id="tempMinTick">❄️ -5°C</span>
+                        <span id="tempMid1Tick">🌤️ 20°C</span>
+                        <span id="tempMid2Tick">☀️ 35°C</span>
+                        <span id="tempMaxTick">🔥 52°C</span>
+                    </div>
+                </div>
+
+                <!-- 4. UV Index & Cloud Cover -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <!-- UV Index -->
+                    <div class="space-y-2 adaptive-subpanel p-3.5 rounded-xl border">
+                        <div class="flex justify-between items-center gap-1">
+                            <label for="uvIndex" class="text-sm font-semibold theme-text-main flex items-center gap-1.5">
+                                <span>☀️</span>
+                                <span data-i18n="uvLabel">UV Index</span>
+                            </label>
+                            <div class="flex items-center gap-1.5">
+                                <span id="uvBadge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-500 text-white">Very High</span>
+                                <span class="font-mono text-sm font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                                    <span id="uvVal">9.5</span>
+                                </span>
+                            </div>
+                        </div>
+                        <input type="range" id="uvIndex" min="0" max="14" step="0.5" value="9.5" class="w-full">
+                        <div class="flex justify-between text-[11px] theme-text-muted font-mono">
+                            <span>0</span>
+                            <span>4</span>
+                            <span>8</span>
+                            <span>11+</span>
+                            <span>14</span>
+                        </div>
+                    </div>
+
+                    <!-- Cloud Cover -->
+                    <div class="space-y-2 adaptive-subpanel p-3.5 rounded-xl border">
+                        <div class="flex justify-between items-center gap-1">
+                            <label for="cloudCover" class="text-sm font-semibold theme-text-main flex items-center gap-1.5">
+                                <span>☁️</span>
+                                <span data-i18n="cloudLabel">Cloud Cover</span>
+                            </label>
+                            <div class="flex items-center gap-1.5">
+                                <span id="skyStateBadge" class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-600 text-white">Sunny</span>
+                                <span class="font-mono text-sm font-bold text-sky-800 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">
+                                    <span id="cloudCoverVal">10</span>%
+                                </span>
+                            </div>
+                        </div>
+                        <input type="range" id="cloudCover" min="0" max="100" step="1" value="10" class="w-full">
+                        <div class="flex justify-between text-[11px] theme-text-muted font-mono">
+                            <span>☀️ 0%</span>
+                            <span>⛅ 50%</span>
+                            <span>☁️ 100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5. Wind Speed & Relative Humidity -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                    <!-- Wind Speed -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label for="windSpeedKmh" class="text-sm font-semibold theme-text-main flex items-center gap-1.5">
+                                <span>💨</span>
+                                <span data-i18n="windLabel">Wind Speed</span>
+                            </label>
+                            <div class="flex items-center gap-1.5">
+                                <span id="windSecondaryVal" class="font-mono text-xs theme-text-muted">3.3 m/s</span>
+                                <span class="font-mono text-sm font-bold text-sky-800 bg-sky-50 px-2.5 py-0.5 rounded-md border border-sky-200">
+                                    <span id="windPrimaryVal">12 km/h</span>
+                                </span>
+                            </div>
+                        </div>
+                        <input type="range" id="windSpeedKmh" min="0" max="65" step="1" value="12" class="w-full">
+                        <div class="flex justify-between text-[11px] theme-text-muted font-mono">
+                            <span id="windMinTick">🍃 0</span>
+                            <span id="windOptTick">✨ 6–18</span>
+                            <span id="windMaxTick">🌬️ 65 km/h</span>
+                        </div>
+                    </div>
+
+                    <!-- Relative Humidity -->
+                    <div class="space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label for="humidity" class="text-sm font-semibold theme-text-main flex items-center gap-1.5">
+                                <span>💧</span>
+                                <span data-i18n="humidityLabel">Relative Humidity</span>
+                            </label>
+                            <span class="font-mono text-sm font-bold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-md border border-teal-200">
+                                <span id="humidityVal">18</span>%
+                            </span>
+                        </div>
+                        <input type="range" id="humidity" min="5" max="100" step="1" value="18" class="w-full">
+                        <div class="flex justify-between text-[11px] theme-text-muted font-mono">
+                            <span>🏜️ 5%</span>
+                            <span>45%</span>
+                            <span>💦 100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 6. Soil & Surface Type (58 Distinct Categorized Options + Search Filter) -->
+                <div class="pt-3 border-t border-slate-200/60 space-y-2.5">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <label for="surfaceType" class="text-sm font-bold theme-text-main flex items-center gap-2">
+                            <span>🏜️</span>
+                            <span data-i18n="surfaceLabel">Soil &amp; Surface Type</span>
+                            <span id="surfaceCountBadge" class="text-[11px] font-mono font-semibold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full">58</span>
+                        </label>
+                        <div class="relative w-full sm:w-56">
+                            <input type="text" id="surfaceSearch" data-i18n-placeholder="surfaceSearchPlaceholder" placeholder="🔍 Filter surfaces..." class="w-full rounded-lg border adaptive-input px-3 py-1 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/25">
+                        </div>
+                    </div>
+
+                    <select id="surfaceType" class="w-full rounded-xl border adaptive-input px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/25 transition shadow-sm"></select>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs theme-text-muted adaptive-subpanel px-3 py-2 rounded-lg border">
+                        <span id="surfaceHint" class="font-medium">Fine loose grains + rapid solar superheating.</span>
+                        <div class="flex items-center gap-3 font-mono text-[11px]">
+                            <span>🔥 <span data-i18n="heatingTag">Heating</span>: <strong id="surfHeatRating" class="text-orange-600">95%</strong></span>
+                            <span>🌪️ <span data-i18n="dustTag">Dust</span>: <strong id="surfDustRating" class="text-amber-600">100%</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 7. Terrain Flatness & Topography (16 Detailed Options) -->
+                <div class="pt-2 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label for="terrainType" class="text-sm font-bold theme-text-main flex items-center gap-2">
+                            <span>🏔️</span>
+                            <span data-i18n="terrainLabel">Terrain Flatness &amp; Fetch</span>
+                        </label>
+                        <span class="text-xs font-mono theme-text-muted">🌀 <span data-i18n="inflowTag">Inflow</span>: <strong id="terrainScorePct" class="text-sky-600">96%</strong></span>
+                    </div>
+                    <select id="terrainType" class="w-full rounded-xl border adaptive-input px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-sky-500/25 transition shadow-sm"></select>
+                    <p id="terrainHint" class="text-xs theme-text-muted pl-1">Broad unobstructed inflow allows coherent vortex stretching.</p>
+                </div>
+            </section>
+
+            <!-- Right Column: Forecast Output & Live Vortex Simulation (5 cols) -->
+            <section class="lg:col-span-5 space-y-6">
+
+                <!-- Probability Card -->
+                <div class="glass-card rounded-2xl p-6 flex flex-col justify-between">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h2 class="text-base sm:text-lg font-bold theme-text-main flex items-center gap-1.5">
+                            <span>🌪️</span>
+                            <span data-i18n="probHeading">Dust Devil Probability</span>
+                        </h2>
+                        <span id="riskBadge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide bg-orange-100 text-orange-800 border border-orange-200">
+                            🔥 High Risk
+                        </span>
+                    </div>
+
+                    <!-- Gauge + Animated Vortex Canvas -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center my-2">
+                        <!-- Radial Gauge (Percentage Only Inside Circle) -->
+                        <div class="relative flex flex-col items-center justify-center">
+                            <svg class="w-44 h-44 -rotate-90 transform" viewBox="0 0 160 160">
+                                <circle cx="80" cy="80" r="66" stroke="rgba(148, 163, 184, 0.28)" stroke-width="14" fill="transparent" />
+                                <circle id="gaugeArc" class="gauge-arc" cx="80" cy="80" r="66" stroke="#ea580c" stroke-width="14" stroke-linecap="round" fill="transparent" stroke-dasharray="414.69" stroke-dashoffset="80" />
+                            </svg>
+                            <div class="absolute inset-0 flex items-center justify-center text-center">
+                                <div class="flex items-baseline">
+                                    <span id="probDisplay" class="text-4xl sm:text-5xl font-extrabold tracking-tight theme-text-main font-mono">84</span>
+                                    <span class="text-2xl font-bold theme-text-muted ml-0.5">%</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Live Animated Vortex Canvas with Dynamic Soil Ground -->
+                        <div class="flex flex-col items-center justify-center rounded-xl border border-sky-300/60 p-2.5 shadow-inner overflow-hidden" id="vortexCanvasWrapper" style="background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 65%, #fef3c7 100%);">
+                            <div class="w-full h-40 relative">
+                                <canvas id="vortexCanvas" class="w-full h-full block rounded-lg"></canvas>
+                            </div>
+                            <div class="w-full flex justify-between items-center mt-2 px-1 text-[11px] font-mono bg-white/80 backdrop-blur-xs rounded-md py-1 px-2 text-slate-800">
+                                <span>☀️ <strong id="insolationVal">865</strong> W/m²</span>
+                                <span id="vortexVisibilityBadge" class="text-amber-800 font-bold">🌪️ Visible Dust</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Derived Ground Heating & Shear Summary -->
+                    <div class="grid grid-cols-3 gap-2 my-3 text-center">
+                        <div class="adaptive-subpanel border rounded-xl p-2">
+                            <p class="text-[10px] uppercase tracking-wider theme-text-muted font-bold">🌡️ <span data-i18n="groundTempTag">Ground Temp</span></p>
+                            <p class="font-mono text-sm font-extrabold text-orange-600 mt-0.5" id="groundTempVal">51.4 °C</p>
+                        </div>
+                        <div class="adaptive-subpanel border rounded-xl p-2">
+                            <p class="text-[10px] uppercase tracking-wider theme-text-muted font-bold">🔥 <span data-i18n="deltaTTag">Surface ΔT</span></p>
+                            <p class="font-mono text-sm font-extrabold text-amber-600 mt-0.5" id="deltaTVal">+17.4 °C</p>
+                        </div>
+                        <div class="adaptive-subpanel border rounded-xl p-2">
+                            <p class="text-[10px] uppercase tracking-wider theme-text-muted font-bold">💨 <span data-i18n="shearTag">Shear</span></p>
+                            <p class="text-xs font-bold text-sky-600 mt-1" id="shearStatusShort">✨ Optimal</p>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Meteorological Summary -->
+                    <div class="adaptive-subpanel rounded-xl p-3.5 border text-xs sm:text-sm theme-text-main leading-relaxed" id="forecastSummary">
+                        Strong solar insolation and a high UV index are superheating the ground surface well above the ambient air temperature, while light wind shear spins buoyant plumes into visible vortices.
+                    </div>
+
+                    <!-- Category-by-Category Dust Devil Probabilities (Cat 0 – Cat 5) -->
+                    <div class="mt-4 pt-3.5 border-t border-slate-200/60 space-y-2.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase tracking-wider theme-text-muted flex items-center gap-1.5">
+                                <span>📊</span>
+                                <span data-i18n="catProbHeading">Probability by Dust Devil Category</span>
+                            </span>
+                            <span class="text-[11px] font-mono theme-text-muted" id="catUnitNote">Cat 0 – Cat 5</span>
+                        </div>
+                        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center" id="categoryProbGrid">
+                            <div class="adaptive-subpanel border rounded-xl p-2">
+                                <p class="text-[10px] font-bold uppercase theme-text-muted">Cat 0</p>
+                                <p id="cat0Prob" class="font-mono text-sm font-extrabold theme-text-main mt-0.5">64%</p>
+                            </div>
+                            <div class="adaptive-subpanel border rounded-xl p-2">
+                                <p class="text-[10px] font-bold uppercase theme-text-muted">Cat 1</p>
+                                <p id="cat1Prob" class="font-mono text-sm font-extrabold text-sky-600 mt-0.5">48%</p>
+                            </div>
+                            <div class="adaptive-subpanel border rounded-xl p-2">
+                                <p class="text-[10px] font-bold uppercase theme-text-muted">Cat 2</p>
+                                <p id="cat2Prob" class="font-mono text-sm font-extrabold text-amber-600 mt-0.5">22%</p>
+                            </div>
+                            <div class="adaptive-subpanel border rounded-xl p-2">
+                                <p class="text-[10px] font-bold uppercase theme-text-muted">Cat 3</p>
+                                <p id="cat3Prob" class="font-mono text-sm font-extrabold text-orange-600 mt-0.5">7%</p>
+                            </div>
+                            <div class="adaptive-subpanel border rounded-xl p-2">
+                                <p class="text-[10px] font-bold uppercase theme-text-muted">Cat 4</p>
+                                <p id="cat4Prob" class="font-mono text-sm font-extrabold text-red-600 mt-0.5">2%</p>
+                            </div>
+                            <div class="adaptive-subpanel border rounded-xl p-2">
+                                <p class="text-[10px] font-bold uppercase theme-text-muted">Cat 5</p>
+                                <p id="cat5Prob" class="font-mono text-sm font-extrabold text-purple-600 mt-0.5">0%</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Information Card: Dust Devil Intensity Categories (0–5) -->
+                <div class="glass-card rounded-2xl p-5 sm:p-6 space-y-3.5">
+                    <div class="flex items-center justify-between border-b border-slate-200/60 pb-2.5">
+                        <h3 class="text-base font-bold theme-text-main flex items-center gap-2">
+                            <span>ℹ️</span>
+                            <span data-i18n="infoHeading">Information</span>
+                        </h3>
+                        <span class="text-[11px] font-mono theme-text-muted" data-i18n="infoSubtag">Dust Devil Intensity Scale</span>
+                    </div>
+                    <div class="space-y-2 text-xs">
+                        <div class="adaptive-subpanel border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                            <span class="font-bold theme-text-main">🌀 Category 0</span>
+                            <span id="infoCat0Range" class="font-mono theme-text-muted text-right">Windspeeds less than 25 km/h</span>
+                        </div>
+                        <div class="adaptive-subpanel border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                            <span class="font-bold text-sky-600">🌪️ Category 1</span>
+                            <span id="infoCat1Range" class="font-mono theme-text-muted text-right">25–40 km/h windspeeds</span>
+                        </div>
+                        <div class="adaptive-subpanel border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                            <span class="font-bold text-amber-600">🌪️ Category 2</span>
+                            <span id="infoCat2Range" class="font-mono theme-text-muted text-right">41–65 km/h windspeeds</span>
+                        </div>
+                        <div class="adaptive-subpanel border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                            <span class="font-bold text-orange-600">🔥 Category 3</span>
+                            <span id="infoCat3Range" class="font-mono theme-text-muted text-right">66–80 km/h windspeeds</span>
+                        </div>
+                        <div class="adaptive-subpanel border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                            <span class="font-bold text-red-600">⚠️ Category 4</span>
+                            <span id="infoCat4Range" class="font-mono theme-text-muted text-right">80–100 km/h windspeeds</span>
+                        </div>
+                        <div class="adaptive-subpanel border rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                            <span class="font-bold text-purple-600">🚨 Category 5</span>
+                            <span id="infoCat5Range" class="font-mono theme-text-muted text-right">Windspeeds more than 100 km/h</span>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 border-t border-white/25 bg-slate-950/35 backdrop-blur-sm py-3.5 mt-6 text-white/95">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs">
+            <p class="flex items-center gap-1.5">
+                <span>🌪️</span>
+                <span data-i18n="footerNote">Parameterized boundary-layer convective vortex model: astronomical solar elevation, UV attenuation, and wind shear scaling.</span>
+            </p>
+            <p class="font-bold tracking-wide text-amber-200 drop-shadow-xs">Made by VTA x Gemini</p>
+        </div>
+    </footer>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. USER PREFERENCES, 105 ALPHABETICAL LANGUAGES & FULL TRANSLATION ENGINE
+         * ============================================================================
+         */
+        const appPrefs = {
+            theme: 'light',
+            accent: '#0284c7',
+            tempUnit: 'C',
+            windUnit: 'kmh',
+            lang: 'English'
+        };
+
+        const LANGUAGES_ALPHABETICAL = [
+            "Afrikaans", "Akan", "Albanian", "Amharic", "Arabic", "Armenian", "Assamese", "Aymara", "Azerbaijani",
+            "Bambara", "Basque", "Belarusian", "Bengali", "Bhojpuri", "Bosnian", "Bulgarian", "Burmese",
+            "Catalan", "Cebuano", "Chichewa", "Chinese (Simplified)", "Chinese (Traditional)", "Corsican", "Croatian", "Czech",
+            "Danish", "Dhivehi", "Dogri", "Dutch",
+            "English", "Esperanto", "Estonian", "Ewe",
+            "Filipino", "Finnish", "French", "Frisian",
+            "Galician", "Georgian", "German", "Greek", "Guarani", "Gujarati",
+            "Haitian Creole", "Hausa", "Hawaiian", "Hebrew", "Hindi", "Hmong", "Hungarian",
+            "Icelandic", "Igbo", "Ilocano", "Indonesian", "Irish", "Italian",
+            "Japanese", "Javanese",
+            "Kannada", "Kazakh", "Khmer", "Kinyarwanda", "Konkani", "Korean", "Krio", "Kurdish (Kurmanji)", "Kyrgyz",
+            "Lao", "Latin", "Latvian", "Lingala", "Lithuanian", "Luganda", "Luxembourgish",
+            "Macedonian", "Maithili", "Malagasy", "Malay", "Malayalam", "Maltese", "Maori", "Marathi", "Mongolian",
+            "Nepali", "Norwegian",
+            "Odia (Oriya)", "Oromo",
+            "Pashto", "Persian", "Polish", "Portuguese", "Punjabi",
+            "Quechua",
+            "Romanian", "Russian",
+            "Samoan", "Sanskrit", "Scots Gaelic", "Serbian", "Sesotho", "Shona", "Sindhi", "Sinhala", "Slovak", "Slovenian", "Somali", "Spanish", "Sundanese", "Swahili", "Swedish",
+            "Tajik", "Tamil", "Tatar", "Telugu", "Thai", "Tigrinya", "Tsonga", "Turkish", "Turkmen", "Twi",
+            "Ukrainian", "Urdu", "Uyghur", "Uzbek",
+            "Vietnamese",
+            "Welsh",
+            "Xhosa",
+            "Yiddish", "Yoruba",
+            "Zulu"
+        ];
+
+        const LANG_TO_LOCALE = {
+            "Afrikaans": "af", "Akan": "ak", "Albanian": "sq", "Amharic": "am", "Arabic": "ar", "Armenian": "hy",
+            "Assamese": "as", "Aymara": "ay", "Azerbaijani": "az", "Bambara": "bm", "Basque": "eu", "Belarusian": "be",
+            "Bengali": "bn", "Bhojpuri": "bho", "Bosnian": "bs", "Bulgarian": "bg", "Burmese": "my", "Catalan": "ca",
+            "Cebuano": "ceb", "Chichewa": "ny", "Chinese (Simplified)": "zh-CN", "Chinese (Traditional)": "zh-TW",
+            "Corsican": "co", "Croatian": "hr", "Czech": "cs", "Danish": "da", "Dhivehi": "dv", "Dogri": "doi",
+            "Dutch": "nl", "English": "en", "Esperanto": "eo", "Estonian": "et", "Ewe": "ee", "Filipino": "fil",
+            "Finnish": "fi", "French": "fr", "Frisian": "fy", "Galician": "gl", "Georgian": "ka", "German": "de",
+            "Greek": "el", "Guarani": "gn", "Gujarati": "gu", "Haitian Creole": "ht", "Hausa": "ha", "Hawaiian": "haw",
+            "Hebrew": "he", "Hindi": "hi", "Hmong": "hmn", "Hungarian": "hu", "Icelandic": "is", "Igbo": "ig",
+            "Ilocano": "ilo", "Indonesian": "id", "Irish": "ga", "Italian": "it", "Japanese": "ja", "Javanese": "jv",
+            "Kannada": "kn", "Kazakh": "kk", "Khmer": "km", "Kinyarwanda": "rw", "Konkani": "kok", "Korean": "ko",
+            "Krio": "kri", "Kurdish (Kurmanji)": "ku", "Kyrgyz": "ky", "Lao": "lo", "Latin": "la", "Latvian": "lv",
+            "Lingala": "ln", "Lithuanian": "lt", "Luganda": "lg", "Luxembourgish": "lb", "Macedonian": "mk",
+            "Maithili": "mai", "Malagasy": "mg", "Malay": "ms", "Malayalam": "ml", "Maltese": "mt", "Maori": "mi",
+            "Marathi": "mr", "Mongolian": "mn", "Nepali": "ne", "Norwegian": "no", "Odia (Oriya)": "or", "Oromo": "om",
+            "Pashto": "ps", "Persian": "fa", "Polish": "pl", "Portuguese": "pt", "Punjabi": "pa", "Quechua": "qu",
+            "Romanian": "ro", "Russian": "ru", "Samoan": "sm", "Sanskrit": "sa", "Scots Gaelic": "gd", "Serbian": "sr",
+            "Sesotho": "st", "Shona": "sn", "Sindhi": "sd", "Sinhala": "si", "Slovak": "sk", "Slovenian": "sl",
+            "Somali": "so", "Spanish": "es", "Sundanese": "su", "Swahili": "sw", "Swedish": "sv", "Tajik": "tg",
+            "Tamil": "ta", "Tatar": "tt", "Telugu": "te", "Thai": "th", "Tigrinya": "ti", "Tsonga": "ts",
+            "Turkish": "tr", "Turkmen": "tk", "Twi": "tw", "Ukrainian": "uk", "Urdu": "ur", "Uyghur": "ug",
+            "Uzbek": "uz", "Vietnamese": "vi", "Welsh": "cy", "Xhosa": "xh", "Yiddish": "yi", "Yoruba": "yo",
+            "Zulu": "zu"
+        };
+
+        const BASE_EN = {
+            appSubtitle: "Solar-Driven Convective Vortex & Boundary-Layer Model",
+            settingsBtn: "Settings",
+            settingsTitle: "Forecast Settings",
+            themeLabel: "Appearance Theme",
+            lightMode: "Light Mode",
+            darkMode: "Dark Mode",
+            accentColorLabel: "Icon & Accent Color",
+            tempUnitLabel: "Temperature Unit",
+            windUnitLabel: "Wind Speed Unit",
+            languageLabel: "Language (A–Z)",
+            controlsHeading: "Meteorological & Terrain Inputs",
+            controlsSubheading: "Configure location, date, time of day, solar heating, wind shear, surface, and topography.",
+            resetBtn: "Reset",
+            countryLabel: "Country / Latitude",
+            countrySearchPlaceholder: "🔍 Search country...",
+            dateLabel: "Date (Month & Day)",
+            timeOfDayLabel: "Time of Day (24h)",
+            airTempLabel: "Ambient Air Temperature",
+            uvLabel: "UV Index",
+            cloudLabel: "Cloud Cover",
+            windLabel: "Wind Speed",
+            humidityLabel: "Relative Humidity",
+            surfaceLabel: "Soil & Surface Type",
+            surfaceSearchPlaceholder: "🔍 Filter surfaces...",
+            heatingTag: "Heating",
+            dustTag: "Dust",
+            terrainLabel: "Terrain Flatness & Fetch",
+            inflowTag: "Inflow",
+            probHeading: "Dust Devil Probability",
+            catProbHeading: "Probability by Dust Devil Category",
+            infoHeading: "Information",
+            infoSubtag: "Dust Devil Intensity Scale",
+            groundTempTag: "Ground Temp",
+            deltaTTag: "Surface ΔT",
+            shearTag: "Shear",
+            footerNote: "Parameterized boundary-layer convective vortex model: astronomical solar elevation, UV attenuation, and wind shear scaling.",
+            phaseNight: "🌌 Nighttime",
+            phasePolarNight: "🌌 Polar Night",
+            phaseMidnightSun: "☀️ Midnight Sun",
+            phaseMorning: "🌅 Morning",
+            phasePeak: "☀️ Peak Heating",
+            phaseAfternoon: "🌇 Afternoon",
+            uvNone: "🌑 None",
+            uvLow: "🟢 Low",
+            uvMod: "🟡 Mod",
+            uvHigh: "🟠 High",
+            uvVHigh: "🔴 V.High",
+            uvExtreme: "🟣 Extreme",
+            skyClear: "☀️ Clear",
+            skySunny: "🌤️ Sunny",
+            skyPartly: "⛅ Partly",
+            skyCloudy: "🌥️ Cloudy",
+            skyOvercast: "☁️ Overcast",
+            shearCalm: "🍃 Too Calm",
+            shearLight: "🌬️ Light Shear",
+            shearOptimal: "✨ Optimal",
+            shearBreezy: "💨 Breezy",
+            shearStrong: "🌪️ Strong Shear",
+            shearWindy: "⚠️ Too Windy",
+            visNone: "🛑 No Plumes",
+            visClearAir: "🌬️ Clear Air",
+            visLightDust: "🌫️ Light Dust",
+            visDenseDust: "🌪️ Dense Dust",
+            riskNight: "🌌 0% — Nighttime",
+            riskOvercast: "☁️ 0% — Overcast",
+            riskZeroUv: "🌑 0% — Zero UV",
+            riskVeryLow: "📉 Very Low",
+            riskLow: "⛅ Low / Marginal",
+            riskModerate: "🌤️ Moderate Risk",
+            riskHigh: "🔥 High Risk",
+            riskExtreme: "🌪️ Extreme Outbreak",
+            canvasNoVortex: "🛑 No Convective Vortex (0%)",
+            sumNight: "🌌 The sun is below the horizon ({time} in {country}). Without solar radiation heating the ground above the {air} air temperature, convective dust devils do not form at night.",
+            sumOvercast: "☁️ 100% overcast cloud cover completely blankets the sky and blocks direct solar insolation (0 W/m²). Without radiant ground heating, solar-driven dust devils cannot form.",
+            sumZeroUv: "🌑 UV Index is 0. Without solar radiation warming the ground above the {air} ambient air, buoyant thermal plumes will not develop.",
+            sumVeryLow: "📉 Dust devil formation is highly unlikely ({prob}%). Low solar elevation, wet/snow cover, heavy clouds, or strong winds prevent sustained surface heating ({dt}).",
+            sumLow: "⛅ Marginal convective setup ({prob}%). Ground temperature reaches ~{gnd} ({dt} above air). Brief, weak dust whirls may spin up during sunny breaks.",
+            sumModerate: "🌤️ Favorable boundary-layer instability ({prob}%). Solar heating warms the surface to ~{gnd} ({dt} above the {air} air). Expect scattered dust devils.",
+            sumHigh: "🔥 Prime dust devil conditions ({prob}%)! Strong solar heating pushes ground skin temperature to {gnd} ({dt}), while {wind} wind shear cleanly spins up buoyant plumes.",
+            sumExtreme: "🌪️ Textbook dust devil outbreak ({prob}%)! Intense UV ({uv}) superheats the ground to {gnd} ({dt} superadiabatic contrast), paired with ideal {wind} wind shear."
+        };
+
+        const TRANSLATIONS = {
+            "English": BASE_EN,
+            "Spanish": {
+                appSubtitle: "Modelo Convectivo de Vórtices y Capa Límite Solar",
+                settingsBtn: "Ajustes",
+                settingsTitle: "Configuración del Pronóstico",
+                themeLabel: "Tema de Apariencia",
+                lightMode: "Modo Claro",
+                darkMode: "Modo Oscuro",
+                accentColorLabel: "Color de Icono y Acento",
+                tempUnitLabel: "Unidad de Temperatura",
+                windUnitLabel: "Unidad de Velocidad del Viento",
+                languageLabel: "Idioma (A–Z)",
+                controlsHeading: "Datos Meteorológicos y del Terreno",
+                controlsSubheading: "Configura país, fecha, hora, calentamiento solar, viento, suelo y topografía.",
+                resetBtn: "Reiniciar",
+                countryLabel: "País / Latitud",
+                countrySearchPlaceholder: "🔍 Buscar país...",
+                dateLabel: "Fecha (Mes y Día)",
+                timeOfDayLabel: "Hora del Día (24h)",
+                airTempLabel: "Temperatura del Aire",
+                uvLabel: "Índice UV",
+                cloudLabel: "Nubosidad",
+                windLabel: "Velocidad del Viento",
+                humidityLabel: "Humedad Relativa",
+                surfaceLabel: "Tipo de Suelo y Superficie",
+                surfaceSearchPlaceholder: "🔍 Filtrar superficies...",
+                heatingTag: "Calor",
+                dustTag: "Polvo",
+                terrainLabel: "Planitud del Terreno",
+                inflowTag: "Flujo",
+                probHeading: "Probabilidad de Remolinos",
+                groundTempTag: "Temp. Suelo",
+                deltaTTag: "ΔT Superficie",
+                shearTag: "Cizalladura",
+                footerNote: "Modelo convectivo de capa límite: elevación solar astronómica, atenuación UV y cizalladura del viento.",
+                phaseNight: "🌌 Noche",
+                phasePolarNight: "🌌 Noche Polar",
+                phaseMidnightSun: "☀️ Sol de Medianoche",
+                phaseMorning: "🌅 Mañana",
+                phasePeak: "☀️ Máximo Calor",
+                phaseAfternoon: "🌇 Tarde",
+                uvNone: "🌑 Nulo",
+                uvLow: "🟢 Bajo",
+                uvMod: "🟡 Mod",
+                uvHigh: "🟠 Alto",
+                uvVHigh: "🔴 Muy Alto",
+                uvExtreme: "🟣 Extremo",
+                skyClear: "☀️ Despejado",
+                skySunny: "🌤️ Soleado",
+                skyPartly: "⛅ Parcial",
+                skyCloudy: "🌥️ Nublado",
+                skyOvercast: "☁️ Cubierto",
+                shearCalm: "🍃 Muy Calmo",
+                shearLight: "🌬️ Brisa Suave",
+                shearOptimal: "✨ Óptimo",
+                shearBreezy: "💨 Ventoso",
+                shearStrong: "🌪️ Cizalla Fuerte",
+                shearWindy: "⚠️ Muy Ventoso",
+                visNone: "🛑 Sin Columnas",
+                visClearAir: "🌬️ Aire Claro",
+                visLightDust: "🌫️ Polvo Ligero",
+                visDenseDust: "🌪️ Polvo Denso",
+                riskNight: "🌌 0% — Noche",
+                riskOvercast: "☁️ 0% — Cubierto",
+                riskZeroUv: "🌑 0% — UV Cero",
+                riskVeryLow: "📉 Muy Bajo",
+                riskLow: "⛅ Bajo / Marginal",
+                riskModerate: "🌤️ Riesgo Moderado",
+                riskHigh: "🔥 Riesgo Alto",
+                riskExtreme: "🌪️ Brote Extremo",
+                canvasNoVortex: "🛑 Sin Vórtice Convectivo (0%)",
+                sumNight: "🌌 El sol está bajo el horizonte ({time} en {country}). Sin radiación solar calentando el suelo sobre los {air} del aire, no se forman remolinos de polvo.",
+                sumOvercast: "☁️ El 100% de nubosidad bloquea la radiación solar directa (0 W/m²). Sin calentamiento del suelo no pueden formarse remolinos.",
+                sumZeroUv: "🌑 El índice UV es 0. Sin radiación solar que caliente el suelo por encima de {air}, no se desarrollan columnas térmicas.",
+                sumVeryLow: "📉 Formación muy improbable ({prob}%). Baja altura solar, humedad/nieve, nubes o viento fuerte impiden el calentamiento ({dt}).",
+                sumLow: "⛅ Condiciones marginales ({prob}%). El suelo alcanza ~{gnd} ({dt} sobre el aire). Posibles remolinos débiles y breves.",
+                sumModerate: "🌤️ Inestabilidad favorable ({prob}%). El sol calienta la superficie a ~{gnd} ({dt} sobre los {air} del aire). Remolinos dispersos.",
+                sumHigh: "🔥 ¡Condiciones óptimas ({prob}%)! El suelo alcanza {gnd} ({dt}), mientras el viento de {wind} hace girar las térmicas en vórtices visibles.",
+                sumExtreme: "🌪️ ¡Brote intenso de remolinos ({prob}%)! UV intenso ({uv}) calienta el suelo a {gnd} ({dt}) con cizalladura ideal de {wind}."
+            },
+            "Slovak": {
+                appSubtitle: "Konvektívny Model Vírov a Hraničnej Vrstvy Atmosféry",
+                settingsBtn: "Nastavenia",
+                settingsTitle: "Nastavenia Predpovede",
+                themeLabel: "Farebný Režim",
+                lightMode: "Svetlý Režim",
+                darkMode: "Tmavý Režim",
+                accentColorLabel: "Farba Ikony a Akcentu",
+                tempUnitLabel: "Jednotka Teploty",
+                windUnitLabel: "Jednotka Rýchlosti Vetra",
+                languageLabel: "Jazyk (A–Z)",
+                controlsHeading: "Meteorologické a Terénne Vstupy",
+                controlsSubheading: "Nastavte krajinu, dátum, čas, slnečný ohrev, strih vetra, povrch a topografiu.",
+                resetBtn: "Obnoviť",
+                countryLabel: "Krajina / Zemepisná šírka",
+                countrySearchPlaceholder: "🔍 Hľadať krajinu...",
+                dateLabel: "Dátum (Mesiac a Deň)",
+                timeOfDayLabel: "Denný Čas (24h)",
+                airTempLabel: "Teplota Vzduchu",
+                uvLabel: "UV Index",
+                cloudLabel: "Oblačnosť",
+                windLabel: "Rýchlosť Vetra",
+                humidityLabel: "Relatívna Vlhkosť",
+                surfaceLabel: "Typ Pôdy a Povrchu",
+                surfaceSearchPlaceholder: "🔍 Filtrovať povrchy...",
+                heatingTag: "Ohrev",
+                dustTag: "Prach",
+                terrainLabel: "Rovinatost Terénu",
+                inflowTag: "Prítok",
+                probHeading: "Pravdepodobnosť Prachových Vírov",
+                groundTempTag: "Teplota Zeme",
+                deltaTTag: "Rozdiel ΔT",
+                shearTag: "Strih Vetra",
+                footerNote: "Parametrizovaný konvektívny model hraničnej vrstvy: astronomická výška slnka, UV útlm a strih vetra.",
+                phaseNight: "🌌 Noc",
+                phasePolarNight: "🌌 Polárna noc",
+                phaseMidnightSun: "☀️ Polnočné slnko",
+                phaseMorning: "🌅 Ráno",
+                phasePeak: "☀️ Vrchol ohrevu",
+                phaseAfternoon: "🌇 Popoludnie",
+                uvNone: "🌑 Žiadne",
+                uvLow: "🟢 Nízke",
+                uvMod: "🟡 Stredné",
+                uvHigh: "🟠 Vysoké",
+                uvVHigh: "🔴 Veľmi vysoké",
+                uvExtreme: "🟣 Extrémne",
+                skyClear: "☀️ Jasno",
+                skySunny: "🌤️ Slnečno",
+                skyPartly: "⛅ Polooblačno",
+                skyCloudy: "🌥️ Oblačno",
+                skyOvercast: "☁️ Zamračené",
+                shearCalm: "🍃 Bezvetrie",
+                shearLight: "🌬️ Slabý strih",
+                shearOptimal: "✨ Optimálny",
+                shearBreezy: "💨 Svieži vietor",
+                shearStrong: "🌪️ Silný strih",
+                shearWindy: "⚠️ Príliš veterno",
+                visNone: "🛑 Žiadne víry",
+                visClearAir: "🌬️ Čistý vzduch",
+                visLightDust: "🌫️ Slabý prach",
+                visDenseDust: "🌪️ Hustý prach",
+                riskNight: "🌌 0% — Noc",
+                riskOvercast: "☁️ 0% — Zamračené",
+                riskZeroUv: "🌑 0% — Nulové UV",
+                riskVeryLow: "📉 Veľmi nízke",
+                riskLow: "⛅ Nízke / Hraničné",
+                riskModerate: "🌤️ Stredné riziko",
+                riskHigh: "🔥 Vysoké riziko",
+                riskExtreme: "🌪️ Extrémny výskyt",
+                canvasNoVortex: "🛑 Žiadny konvektívny vír (0%)",
+                sumNight: "🌌 Slnko je pod obzorom ({time} v krajine {country}). Bez slnečného žiarenia sa prachové víry v noci netvoria.",
+                sumOvercast: "☁️ 100% oblačnosť úplne blokuje slnečné žiarenie (0 W/m²). Bez ohrevu povrchu prachové víry nevznikajú.",
+                sumZeroUv: "🌑 UV index je 0. Bez slnečného žiarenia nevznikajú stúpavé termické prúdy.",
+                sumVeryLow: "📉 Tvorba prachových vírov je veľmi nepravdepodobná ({prob}%). Nízke slnko, vlhkosť, mraky alebo silný vietor bránia ohrevu ({dt}).",
+                sumLow: "⛅ Hraničné podmienky ({prob}%). Povrch dosahuje ~{gnd} ({dt} nad teplotou vzduchu). Možné krátke slabé víry.",
+                sumModerate: "🌤️ Priaznivá instabilita ({prob}%). Slnko ohrieva povrch na ~{gnd} ({dt} nad {air} vzduchu). Očakávajú sa ojedinelé víry.",
+                sumHigh: "🔥 Výborné podmienky ({prob}%)! Ohrev zeme na {gnd} ({dt}) a strih vetra {wind} vytvárajú viditeľné prachové víry.",
+                sumExtreme: "🌪️ Ideálne podmienky pre silné prachové víry ({prob}%)! Silné UV ({uv}) ohrieva zem na {gnd} ({dt}) pri vetre {wind}."
+            },
+            "Czech": {
+                appSubtitle: "Konvektivní Model Vírů a Mezní Vrstvy Atmosféry",
+                settingsBtn: "Nastavení",
+                settingsTitle: "Nastavení Předpovědi",
+                themeLabel: "Barevný Režim",
+                lightMode: "Světlý Režim",
+                darkMode: "Tmavý Režim",
+                accentColorLabel: "Barva Ikony a Akcentu",
+                tempUnitLabel: "Jednotka Teploty",
+                windUnitLabel: "Jednotka Rychlosti Větru",
+                languageLabel: "Jazyk (A–Z)",
+                controlsHeading: "Meteorologické a Terénní Vstupy",
+                controlsSubheading: "Nastavte zemi, datum, čas, sluneční ohřev, střih větru, povrch a topografii.",
+                resetBtn: "Obnovit",
+                countryLabel: "Země / Zeměpisná šířka",
+                countrySearchPlaceholder: "🔍 Hledat zemi...",
+                dateLabel: "Datum (Měsíc a Den)",
+                timeOfDayLabel: "Denní Čas (24h)",
+                airTempLabel: "Teplota Vzduchu",
+                uvLabel: "UV Index",
+                cloudLabel: "Oblačnost",
+                windLabel: "Rychlost Větru",
+                humidityLabel: "Relativní Vlhkost",
+                surfaceLabel: "Typ Půdy a Povrchu",
+                surfaceSearchPlaceholder: "🔍 Filtrovat povrchy...",
+                heatingTag: "Ohřev",
+                dustTag: "Prach",
+                terrainLabel: "Rovinatost Terénu",
+                inflowTag: "Přítok",
+                probHeading: "Pravděpodobnost Prachových Vírů",
+                groundTempTag: "Teplota Země",
+                deltaTTag: "Rozdíl ΔT",
+                shearTag: "Střih Větru",
+                footerNote: "Parametrizovaný konvektivní model mezní vrstvy: astronomická výška slunce, UV útlum a střih větru.",
+                phaseNight: "🌌 Noc",
+                phasePolarNight: "🌌 Polární noc",
+                phaseMidnightSun: "☀️ Půlnoční slunce",
+                phaseMorning: "🌅 Ráno",
+                phasePeak: "☀️ Vrchol ohřevu",
+                phaseAfternoon: "🌇 Odpoledne",
+                uvNone: "🌑 Žádné",
+                uvLow: "🟢 Nízké",
+                uvMod: "🟡 Střední",
+                uvHigh: "🟠 Vysoké",
+                uvVHigh: "🔴 Velmi vysoké",
+                uvExtreme: "🟣 Extrémní",
+                skyClear: "☀️ Jasno",
+                skySunny: "🌤️ Slunečno",
+                skyPartly: "⛅ Polojasno",
+                skyCloudy: "🌥️ Oblačno",
+                skyOvercast: "☁️ Zataženo",
+                shearCalm: "🍃 Bezvětří",
+                shearLight: "🌬️ Slabý střih",
+                shearOptimal: "✨ Optimální",
+                shearBreezy: "💨 Čerstvý vítr",
+                shearStrong: "🌪️ Silný střih",
+                shearWindy: "⚠️ Příliš větrno",
+                visNone: "🛑 Žádné víry",
+                visClearAir: "🌬️ Čistý vzduch",
+                visLightDust: "🌫️ Slabý prach",
+                visDenseDust: "🌪️ Hustý prach",
+                riskNight: "🌌 0% — Noc",
+                riskOvercast: "☁️ 0% — Zataženo",
+                riskZeroUv: "🌑 0% — Nulové UV",
+                riskVeryLow: "📉 Velmi nízké",
+                riskLow: "⛅ Nízké / Hraniční",
+                riskModerate: "🌤️ Střední riziko",
+                riskHigh: "🔥 Vysoké riziko",
+                riskExtreme: "🌪️ Extrémní výskyt",
+                canvasNoVortex: "🛑 Žádný konvektivní vír (0%)",
+                sumNight: "🌌 Slunce je pod obzorem ({time} v zemi {country}). Bez slunečního záření se prachové víry v noci netvoří.",
+                sumOvercast: "☁️ 100% oblačnost zcela blokuje sluneční záření (0 W/m²). Bez ohřevu povrchu prachové víry nevznikají.",
+                sumZeroUv: "🌑 UV index je 0. Bez slunečního záření nevznikají stoupavé termické proudy.",
+                sumVeryLow: "📉 Tvorba prachových vírů je velmi nepravděpodobná ({prob}%). Nízké slunce, vlhkost, mraky nebo silný vítr brání ohřevu ({dt}).",
+                sumLow: "⛅ Hraniční podmínky ({prob}%). Povrch dosahuje ~{gnd} ({dt} nad teplotou vzduchu). Možné krátké slabé víry.",
+                sumModerate: "🌤️ Příznivá instabilita ({prob}%). Slunce ohřívá povrch na ~{gnd} ({dt} nad {air} vzduchu). Očekávají se ojedinělé víry.",
+                sumHigh: "🔥 Výborné podmínky ({prob}%)! Ohřev země na {gnd} ({dt}) a střih větru {wind} vytvářejí viditelné prachové víry.",
+                sumExtreme: "🌪️ Ideální podmínky pro silné prachové víry ({prob}%)! Silné UV ({uv}) ohřívá zem na {gnd} ({dt}) při větru {wind}."
+            },
+            "German": {
+                appSubtitle: "Solarbetriebenes Konvektionswirbel- & Grenzschichtmodell",
+                settingsBtn: "Einstellungen",
+                settingsTitle: "Vorhersage-Einstellungen",
+                themeLabel: "Erscheinungsbild",
+                lightMode: "Heller Modus",
+                darkMode: "Dunkler Modus",
+                accentColorLabel: "Symbol- & Akzentfarbe",
+                tempUnitLabel: "Temperatureinheit",
+                windUnitLabel: "Windgeschwindigkeitseinheit",
+                languageLabel: "Sprache (A–Z)",
+                controlsHeading: "Wetter- & Geländeeingaben",
+                controlsSubheading: "Land, Datum, Tageszeit, Sonneneinstrahlung, Wind, Bodenart und Topographie einstellen.",
+                resetBtn: "Zurücksetzen",
+                countryLabel: "Land / Breitengrad",
+                countrySearchPlaceholder: "🔍 Land suchen...",
+                dateLabel: "Datum (Monat & Tag)",
+                timeOfDayLabel: "Tageszeit (24h)",
+                airTempLabel: "Lufttemperatur",
+                uvLabel: "UV-Index",
+                cloudLabel: "Bewölkung",
+                windLabel: "Windgeschwindigkeit",
+                humidityLabel: "Relative Luftfeuchtigkeit",
+                surfaceLabel: "Boden- & Oberflächenart",
+                surfaceSearchPlaceholder: "🔍 Böden filtern...",
+                heatingTag: "Erwärmung",
+                dustTag: "Staub",
+                terrainLabel: "Geländeflachheit",
+                inflowTag: "Zustrom",
+                probHeading: "Staubteufel-Wahrscheinlichkeit",
+                groundTempTag: "Bodentemp.",
+                deltaTTag: "Boden-ΔT",
+                shearTag: "Scherung",
+                footerNote: "Parametrisiertes Grenzschicht-Konvektionsmodell: astronomischer Sonnenstand, UV-Dämpfung und Windscherung.",
+                phaseNight: "🌌 Nacht",
+                phasePolarNight: "🌌 Polarnacht",
+                phaseMidnightSun: "☀️ Mitternachtssonne",
+                phaseMorning: "🌅 Morgen",
+                phasePeak: "☀️ Spitzenhitze",
+                phaseAfternoon: "🌇 Nachmittag",
+                uvNone: "🌑 Keine",
+                uvLow: "🟢 Niedrig",
+                uvMod: "🟡 Mäßig",
+                uvHigh: "🟠 Hoch",
+                uvVHigh: "🔴 Sehr hoch",
+                uvExtreme: "🟣 Extrem",
+                skyClear: "☀️ Klar",
+                skySunny: "🌤️ Sonnig",
+                skyPartly: "⛅ Wolkig",
+                skyCloudy: "🌥️ Stark bewölkt",
+                skyOvercast: "☁️ Bedeckt",
+                shearCalm: "🍃 Windstill",
+                shearLight: "🌬️ Leichte Scherung",
+                shearOptimal: "✨ Optimal",
+                shearBreezy: "💨 Brise",
+                shearStrong: "🌪️ Starke Scherung",
+                shearWindy: "⚠️ Zu windig",
+                visNone: "🛑 Keine Wirbel",
+                visClearAir: "🌬️ Klare Luft",
+                visLightDust: "🌫️ Leichter Staub",
+                visDenseDust: "🌪️ Dichter Staub",
+                riskNight: "🌌 0% — Nacht",
+                riskOvercast: "☁️ 0% — Bedeckt",
+                riskZeroUv: "🌑 0% — Null UV",
+                riskVeryLow: "📉 Sehr gering",
+                riskLow: "⛅ Gering / Marginal",
+                riskModerate: "🌤️ Mäßiges Risiko",
+                riskHigh: "🔥 Hohes Risiko",
+                riskExtreme: "🌪️ Extremes Risiko",
+                canvasNoVortex: "🛑 Kein Konvektionswirbel (0%)",
+                sumNight: "🌌 Die Sonne steht unter dem Horizont ({time} in {country}). Ohne Sonneneinstrahlung entstehen nachts keine Staubteufel.",
+                sumOvercast: "☁️ 100% Bewölkung blockiert die direkte Sonneneinstrahlung (0 W/m²). Ohne Bodenerwärmung entstehen keine Wirbel.",
+                sumZeroUv: "🌑 Der UV-Index beträgt 0. Ohne Sonneneinstrahlung entwickeln sich keine thermischen Aufwinde.",
+                sumVeryLow: "📉 Staubteufel sind sehr unwahrscheinlich ({prob}%). Niedriger Sonnenstand, Nässe, Wolken oder starker Wind verhindern Erwärmung ({dt}).",
+                sumLow: "⛅ Geringe Konvektion ({prob}%). Bodentemperatur erreicht ~{gnd} ({dt} über Luft). Kurze schwache Wirbel möglich.",
+                sumModerate: "🌤️ Günstige Labilität ({prob}%). Die Sonne erwärmt den Boden auf ~{gnd} ({dt} über {air}). Vereinzelte Staubteufel.",
+                sumHigh: "🔥 Optimale Bedingungen ({prob}%)! Bodentemperatur {gnd} ({dt}) und {wind} Windscherung lassen sichtbare Staubteufel entstehen.",
+                sumExtreme: "🌪️ Ideale Staubteufel-Lage ({prob}%)! Starke UV-Strahlung ({uv}) erhitzt den Boden auf {gnd} ({dt}) bei {wind} Wind."
+            },
+            "French": {
+                appSubtitle: "Modèle Convectif de Vortex et Couche Limite Solaire",
+                settingsBtn: "Paramètres",
+                settingsTitle: "Paramètres de Prévision",
+                themeLabel: "Thème d'Apparence",
+                lightMode: "Mode Clair",
+                darkMode: "Mode Sombre",
+                accentColorLabel: "Couleur d'Icône et d'Accent",
+                tempUnitLabel: "Unité de Température",
+                windUnitLabel: "Unité de Vitesse du Vent",
+                languageLabel: "Langue (A–Z)",
+                controlsHeading: "Paramètres Météo et Terrain",
+                controlsSubheading: "Configurez le pays, la date, l'heure, le rayonnement solaire, le vent, le sol et le relief.",
+                resetBtn: "Réinitialiser",
+                countryLabel: "Pays / Latitude",
+                countrySearchPlaceholder: "🔍 Rechercher un pays...",
+                dateLabel: "Date (Mois et Jour)",
+                timeOfDayLabel: "Heure de la Journée (24h)",
+                airTempLabel: "Température de l'Air",
+                uvLabel: "Indice UV",
+                cloudLabel: "Couverture Nuageuse",
+                windLabel: "Vitesse du Vent",
+                humidityLabel: "Humidité Relative",
+                surfaceLabel: "Type de Sol et Surface",
+                surfaceSearchPlaceholder: "🔍 Filtrer les surfaces...",
+                heatingTag: "Chaleur",
+                dustTag: "Poussière",
+                terrainLabel: "Platitude du Terrain",
+                inflowTag: "Flux",
+                probHeading: "Probabilité de Tourbillons",
+                groundTempTag: "Temp. Sol",
+                deltaTTag: "ΔT Surface",
+                shearTag: "Cisaillement",
+                footerNote: "Modèle convectif de couche limite : élévation solaire astronomique, atténuation UV et cisaillement.",
+                phaseNight: "🌌 Nuit",
+                phasePolarNight: "🌌 Nuit Polaire",
+                phaseMidnightSun: "☀️ Soleil de Minuit",
+                phaseMorning: "🌅 Matin",
+                phasePeak: "☀️ Chaleur Maximale",
+                phaseAfternoon: "🌇 Après-midi",
+                uvNone: "🌑 Nul",
+                uvLow: "🟢 Faible",
+                uvMod: "🟡 Modéré",
+                uvHigh: "🟠 Élevé",
+                uvVHigh: "🔴 Très élevé",
+                uvExtreme: "🟣 Extrême",
+                skyClear: "☀️ Dégagé",
+                skySunny: "🌤️ Ensoleillé",
+                skyPartly: "⛅ Partiel",
+                skyCloudy: "🌥️ Nuageux",
+                skyOvercast: "☁️ Couvert",
+                shearCalm: "🍃 Trop Calme",
+                shearLight: "🌬️ Cisaillement Léger",
+                shearOptimal: "✨ Optimal",
+                shearBreezy: "💨 Venteux",
+                shearStrong: "🌪️ Cisaillement Fort",
+                shearWindy: "⚠️ Trop Venteux",
+                visNone: "🛑 Aucun Panache",
+                visClearAir: "🌬️ Air Clair",
+                visLightDust: "🌫️ Poussière Légère",
+                visDenseDust: "🌪️ Poussière Dense",
+                riskNight: "🌌 0% — Nuit",
+                riskOvercast: "☁️ 0% — Couvert",
+                riskZeroUv: "🌑 0% — UV Zéro",
+                riskVeryLow: "📉 Très Faible",
+                riskLow: "⛅ Faible / Marginal",
+                riskModerate: "🌤️ Risque Modéré",
+                riskHigh: "🔥 Risque Élevé",
+                riskExtreme: "🌪️ Risque Extrême",
+                canvasNoVortex: "🛑 Aucun Vortex Convectif (0%)",
+                sumNight: "🌌 Le soleil est sous l'horizon ({time} en {country}). Sans rayonnement solaire, aucun tourbillon de poussière ne se forme la nuit.",
+                sumOvercast: "☁️ Une couverture nuageuse de 100% bloque le soleil (0 W/m²). Sans réchauffement du sol, aucun tourbillon ne se forme.",
+                sumZeroUv: "🌑 L'indice UV est à 0. Sans rayonnement solaire chauffant le sol au-dessus de {air}, aucune colonne thermique ne se forme.",
+                sumVeryLow: "📉 Formation très improbable ({prob}%). Soleil bas, humidité/neige, nuages ou vent fort empêchent le réchauffement ({dt}).",
+                sumLow: "⛅ Conditions marginales ({prob}%). Le sol atteint ~{gnd} ({dt} au-dessus de l'air). Brefs tourbillons faibles possibles.",
+                sumModerate: "🌤️ Instabilité favorable ({prob}%). Le soleil chauffe le sol à ~{gnd} ({dt} au-dessus de {air}). Tourbillons épars.",
+                sumHigh: "🔥 Conditions idéales ({prob}%) ! Le sol atteint {gnd} ({dt}) et un cisaillement de {wind} forme de beaux tourbillons.",
+                sumExtreme: "🌪️ Épisode majeur de tourbillons ({prob}%) ! UV intense ({uv}) chauffant le sol à {gnd} ({dt}) avec un vent de {wind}."
+            }
+        };
+
+        function t(key) {
+            const langObj = TRANSLATIONS[appPrefs.lang];
+            if (langObj && langObj[key]) return langObj[key];
+            return BASE_EN[key] || key;
+        }
+
+        /**
+         * ============================================================================
+         * 2. ALL ~195 SOVEREIGN COUNTRIES WITH FLAG EMOJIS & REPRESENTATIVE LATITUDES
+         * ============================================================================
+         */
+        const COUNTRIES_DATA = [
+            { code: "AF", flag: "🇦🇫", name: "Afghanistan", lat: 33.9 },
+            { code: "AL", flag: "🇦🇱", name: "Albania", lat: 41.2 },
+            { code: "DZ", flag: "🇩🇿", name: "Algeria", lat: 28.0 },
+            { code: "AD", flag: "🇦🇩", name: "Andorra", lat: 42.5 },
+            { code: "AO", flag: "🇦🇴", name: "Angola", lat: -11.2 },
+            { code: "AG", flag: "🇦🇬", name: "Antigua and Barbuda", lat: 17.1 },
+            { code: "AR", flag: "🇦🇷", name: "Argentina", lat: -38.4 },
+            { code: "AM", flag: "🇦🇲", name: "Armenia", lat: 40.1 },
+            { code: "AU", flag: "🇦🇺", name: "Australia", lat: -25.3 },
+            { code: "AT", flag: "🇦🇹", name: "Austria", lat: 47.5 },
+            { code: "AZ", flag: "🇦🇿", name: "Azerbaijan", lat: 40.1 },
+            { code: "BS", flag: "🇧🇸", name: "Bahamas", lat: 25.0 },
+            { code: "BH", flag: "🇧🇭", name: "Bahrain", lat: 26.0 },
+            { code: "BD", flag: "🇧🇩", name: "Bangladesh", lat: 23.7 },
+            { code: "BB", flag: "🇧🇧", name: "Barbados", lat: 13.2 },
+            { code: "BY", flag: "🇧🇾", name: "Belarus", lat: 53.7 },
+            { code: "BE", flag: "🇧🇪", name: "Belgium", lat: 50.5 },
+            { code: "BZ", flag: "🇧🇿", name: "Belize", lat: 17.2 },
+            { code: "BJ", flag: "🇧🇯", name: "Benin", lat: 9.3 },
+            { code: "BT", flag: "🇧🇹", name: "Bhutan", lat: 27.5 },
+            { code: "BO", flag: "🇧🇴", name: "Bolivia", lat: -16.3 },
+            { code: "BA", flag: "🇧🇦", name: "Bosnia and Herzegovina", lat: 43.9 },
+            { code: "BW", flag: "🇧🇼", name: "Botswana", lat: -22.3 },
+            { code: "BR", flag: "🇧🇷", name: "Brazil", lat: -14.2 },
+            { code: "BN", flag: "🇧🇳", name: "Brunei", lat: 4.5 },
+            { code: "BG", flag: "🇧🇬", name: "Bulgaria", lat: 42.7 },
+            { code: "BF", flag: "🇧🇫", name: "Burkina Faso", lat: 12.2 },
+            { code: "BI", flag: "🇧🇮", name: "Burundi", lat: -3.4 },
+            { code: "CV", flag: "🇨🇻", name: "Cabo Verde", lat: 16.0 },
+            { code: "KH", flag: "🇰🇭", name: "Cambodia", lat: 12.6 },
+            { code: "CM", flag: "🇨🇲", name: "Cameroon", lat: 7.4 },
+            { code: "CA", flag: "🇨🇦", name: "Canada", lat: 56.1 },
+            { code: "CF", flag: "🇨🇫", name: "Central African Republic", lat: 6.6 },
+            { code: "TD", flag: "🇹🇩", name: "Chad", lat: 15.5 },
+            { code: "CL", flag: "🇨🇱", name: "Chile", lat: -35.7 },
+            { code: "CN", flag: "🇨🇳", name: "China", lat: 35.9 },
+            { code: "CO", flag: "🇨🇴", name: "Colombia", lat: 4.6 },
+            { code: "KM", flag: "🇰🇲", name: "Comoros", lat: -11.9 },
+            { code: "CG", flag: "🇨🇬", name: "Congo (Brazzaville)", lat: -0.2 },
+            { code: "CD", flag: "🇨🇩", name: "Congo (Kinshasa)", lat: -4.0 },
+            { code: "CR", flag: "🇨🇷", name: "Costa Rica", lat: 9.7 },
+            { code: "CI", flag: "🇨🇮", name: "Côte d'Ivoire", lat: 7.5 },
+            { code: "HR", flag: "🇭🇷", name: "Croatia", lat: 45.1 },
+            { code: "CU", flag: "🇨🇺", name: "Cuba", lat: 21.5 },
+            { code: "CY", flag: "🇨🇾", name: "Cyprus", lat: 35.1 },
+            { code: "CZ", flag: "🇨🇿", name: "Czechia", lat: 49.8 },
+            { code: "DK", flag: "🇩🇰", name: "Denmark", lat: 56.3 },
+            { code: "DJ", flag: "🇩🇯", name: "Djibouti", lat: 11.8 },
+            { code: "DM", flag: "🇩🇲", name: "Dominica", lat: 15.4 },
+            { code: "DO", flag: "🇩🇴", name: "Dominican Republic", lat: 18.7 },
+            { code: "EC", flag: "🇪🇨", name: "Ecuador", lat: -1.8 },
+            { code: "EG", flag: "🇪🇬", name: "Egypt", lat: 26.8 },
+            { code: "SV", flag: "🇸🇻", name: "El Salvador", lat: 13.8 },
+            { code: "GQ", flag: "🇬🇶", name: "Equatorial Guinea", lat: 1.7 },
+            { code: "ER", flag: "🇪🇷", name: "Eritrea", lat: 15.2 },
+            { code: "EE", flag: "🇪🇪", name: "Estonia", lat: 58.6 },
+            { code: "SZ", flag: "🇸🇿", name: "Eswatini", lat: -26.5 },
+            { code: "ET", flag: "🇪🇹", name: "Ethiopia", lat: 9.1 },
+            { code: "FJ", flag: "🇫🇯", name: "Fiji", lat: -17.7 },
+            { code: "FI", flag: "🇫🇮", name: "Finland", lat: 61.9 },
+            { code: "FR", flag: "🇫🇷", name: "France", lat: 46.2 },
+            { code: "GA", flag: "🇬🇦", name: "Gabon", lat: -0.8 },
+            { code: "GM", flag: "🇬🇲", name: "Gambia", lat: 13.4 },
+            { code: "GE", flag: "🇬🇪", name: "Georgia", lat: 42.3 },
+            { code: "DE", flag: "🇩🇪", name: "Germany", lat: 51.2 },
+            { code: "GH", flag: "🇬🇭", name: "Ghana", lat: 7.9 },
+            { code: "GR", flag: "🇬🇷", name: "Greece", lat: 39.1 },
+            { code: "GD", flag: "🇬🇩", name: "Grenada", lat: 12.1 },
+            { code: "GT", flag: "🇬🇹", name: "Guatemala", lat: 15.8 },
+            { code: "GN", flag: "🇬🇳", name: "Guinea", lat: 9.9 },
+            { code: "GW", flag: "🇬🇼", name: "Guinea-Bissau", lat: 11.8 },
+            { code: "GY", flag: "🇬🇾", name: "Guyana", lat: 4.9 },
+            { code: "HT", flag: "🇭🇹", name: "Haiti", lat: 19.0 },
+            { code: "HN", flag: "🇭🇳", name: "Honduras", lat: 15.2 },
+            { code: "HU", flag: "🇭🇺", name: "Hungary", lat: 47.2 },
+            { code: "IS", flag: "🇮🇸", name: "Iceland", lat: 65.0 },
+            { code: "IN", flag: "🇮🇳", name: "India", lat: 20.6 },
+            { code: "ID", flag: "🇮🇩", name: "Indonesia", lat: -0.8 },
+            { code: "IR", flag: "🇮🇷", name: "Iran", lat: 32.4 },
+            { code: "IQ", flag: "🇮🇶", name: "Iraq", lat: 33.2 },
+            { code: "IE", flag: "🇮🇪", name: "Ireland", lat: 53.4 },
+            { code: "IL", flag: "🇮🇱", name: "Israel", lat: 31.0 },
+            { code: "IT", flag: "🇮🇹", name: "Italy", lat: 41.9 },
+            { code: "JM", flag: "🇯🇲", name: "Jamaica", lat: 18.1 },
+            { code: "JP", flag: "🇯🇵", name: "Japan", lat: 36.2 },
+            { code: "JO", flag: "🇯🇴", name: "Jordan", lat: 30.6 },
+            { code: "KZ", flag: "🇰🇿", name: "Kazakhstan", lat: 48.0 },
+            { code: "KE", flag: "🇰🇪", name: "Kenya", lat: -0.02 },
+            { code: "KI", flag: "🇰🇮", name: "Kiribati", lat: -3.4 },
+            { code: "KP", flag: "🇰🇵", name: "Korea, North", lat: 40.3 },
+            { code: "KR", flag: "🇰🇷", name: "Korea, South", lat: 35.9 },
+            { code: "KW", flag: "🇰🇼", name: "Kuwait", lat: 29.3 },
+            { code: "KG", flag: "🇰🇬", name: "Kyrgyzstan", lat: 41.2 },
+            { code: "LA", flag: "🇱🇦", name: "Laos", lat: 19.9 },
+            { code: "LV", flag: "🇱🇻", name: "Latvia", lat: 56.9 },
+            { code: "LB", flag: "🇱🇧", name: "Lebanon", lat: 33.9 },
+            { code: "LS", flag: "🇱🇸", name: "Lesotho", lat: -29.6 },
+            { code: "LR", flag: "🇱🇷", name: "Liberia", lat: 6.4 },
+            { code: "LY", flag: "🇱🇾", name: "Libya", lat: 26.3 },
+            { code: "LI", flag: "🇱🇮", name: "Liechtenstein", lat: 47.2 },
+            { code: "LT", flag: "🇱🇹", name: "Lithuania", lat: 55.2 },
+            { code: "LU", flag: "🇱🇺", name: "Luxembourg", lat: 49.8 },
+            { code: "MG", flag: "🇲🇬", name: "Madagascar", lat: -18.8 },
+            { code: "MW", flag: "🇲🇼", name: "Malawi", lat: -13.3 },
+            { code: "MY", flag: "🇲🇾", name: "Malaysia", lat: 4.2 },
+            { code: "MV", flag: "🇲🇻", name: "Maldives", lat: 3.2 },
+            { code: "ML", flag: "🇲🇱", name: "Mali", lat: 17.6 },
+            { code: "MT", flag: "🇲🇹", name: "Malta", lat: 35.9 },
+            { code: "MH", flag: "🇲🇭", name: "Marshall Islands", lat: 7.1 },
+            { code: "MR", flag: "🇲🇷", name: "Mauritania", lat: 21.0 },
+            { code: "MU", flag: "🇲🇺", name: "Mauritius", lat: -20.3 },
+            { code: "MX", flag: "🇲🇽", name: "Mexico", lat: 23.6 },
+            { code: "FM", flag: "🇫🇲", name: "Micronesia", lat: 7.4 },
+            { code: "MD", flag: "🇲🇩", name: "Moldova", lat: 47.4 },
+            { code: "MC", flag: "🇲🇨", name: "Monaco", lat: 43.7 },
+            { code: "MN", flag: "🇲🇳", name: "Mongolia", lat: 46.9 },
+            { code: "ME", flag: "🇲🇪", name: "Montenegro", lat: 42.7 },
+            { code: "MA", flag: "🇲🇦", name: "Morocco", lat: 31.8 },
+            { code: "MZ", flag: "🇲🇿", name: "Mozambique", lat: -18.7 },
+            { code: "MM", flag: "🇲🇲", name: "Myanmar", lat: 21.9 },
+            { code: "NA", flag: "🇳🇦", name: "Namibia", lat: -22.9 },
+            { code: "NR", flag: "🇳🇷", name: "Nauru", lat: -0.5 },
+            { code: "NP", flag: "🇳🇵", name: "Nepal", lat: 28.4 },
+            { code: "NL", flag: "🇳🇱", name: "Netherlands", lat: 52.1 },
+            { code: "NZ", flag: "🇳🇿", name: "New Zealand", lat: -40.9 },
+            { code: "NI", flag: "🇳🇮", name: "Nicaragua", lat: 12.9 },
+            { code: "NE", flag: "🇳🇪", name: "Niger", lat: 17.6 },
+            { code: "NG", flag: "🇳🇬", name: "Nigeria", lat: 9.1 },
+            { code: "MK", flag: "🇲🇰", name: "North Macedonia", lat: 41.6 },
+            { code: "NO", flag: "🇳🇴", name: "Norway", lat: 60.5 },
+            { code: "OM", flag: "🇴🇲", name: "Oman", lat: 21.5 },
+            { code: "PK", flag: "🇵🇰", name: "Pakistan", lat: 30.4 },
+            { code: "PW", flag: "🇵🇼", name: "Palau", lat: 7.5 },
+            { code: "PS", flag: "🇵🇸", name: "Palestine", lat: 31.9 },
+            { code: "PA", flag: "🇵🇦", name: "Panama", lat: 8.5 },
+            { code: "PG", flag: "🇵🇬", name: "Papua New Guinea", lat: -6.3 },
+            { code: "PY", flag: "🇵🇾", name: "Paraguay", lat: -23.4 },
+            { code: "PE", flag: "🇵🇪", name: "Peru", lat: -9.2 },
+            { code: "PH", flag: "🇵🇭", name: "Philippines", lat: 12.9 },
+            { code: "PL", flag: "🇵🇱", name: "Poland", lat: 51.9 },
+            { code: "PT", flag: "🇵🇹", name: "Portugal", lat: 39.4 },
+            { code: "QA", flag: "🇶🇦", name: "Qatar", lat: 25.4 },
+            { code: "RO", flag: "🇷🇴", name: "Romania", lat: 45.9 },
+            { code: "RU", flag: "🇷🇺", name: "Russia", lat: 61.5 },
+            { code: "RW", flag: "🇷🇼", name: "Rwanda", lat: -1.9 },
+            { code: "KN", flag: "🇰🇳", name: "Saint Kitts and Nevis", lat: 17.4 },
+            { code: "LC", flag: "🇱🇨", name: "Saint Lucia", lat: 13.9 },
+            { code: "VC", flag: "🇻🇨", name: "Saint Vincent and the Grenadines", lat: 12.9 },
+            { code: "WS", flag: "🇼🇸", name: "Samoa", lat: -13.8 },
+            { code: "SM", flag: "🇸🇲", name: "San Marino", lat: 43.9 },
+            { code: "ST", flag: "🇸🇹", name: "Sao Tome and Principe", lat: 0.2 },
+            { code: "SA", flag: "🇸🇦", name: "Saudi Arabia", lat: 23.9 },
+            { code: "SN", flag: "🇸🇳", name: "Senegal", lat: 14.5 },
+            { code: "RS", flag: "🇷🇸", name: "Serbia", lat: 44.0 },
+            { code: "SC", flag: "🇸🇨", name: "Seychelles", lat: -4.7 },
+            { code: "SL", flag: "🇸🇱", name: "Sierra Leone", lat: 8.5 },
+            { code: "SG", flag: "🇸🇬", name: "Singapore", lat: 1.4 },
+            { code: "SK", flag: "🇸🇰", name: "Slovakia", lat: 48.7 },
+            { code: "SI", flag: "🇸🇮", name: "Slovenia", lat: 46.2 },
+            { code: "SB", flag: "🇸🇧", name: "Solomon Islands", lat: -9.6 },
+            { code: "SO", flag: "🇸🇴", name: "Somalia", lat: 5.2 },
+            { code: "ZA", flag: "🇿🇦", name: "South Africa", lat: -30.6 },
+            { code: "SS", flag: "🇸🇸", name: "South Sudan", lat: 6.9 },
+            { code: "ES", flag: "🇪🇸", name: "Spain", lat: 40.5 },
+            { code: "LK", flag: "🇱🇰", name: "Sri Lanka", lat: 7.9 },
+            { code: "SD", flag: "🇸🇩", name: "Sudan", lat: 12.9 },
+            { code: "SR", flag: "🇸🇷", name: "Suriname", lat: 3.9 },
+            { code: "SE", flag: "🇸🇪", name: "Sweden", lat: 60.1 },
+            { code: "CH", flag: "🇨🇭", name: "Switzerland", lat: 46.8 },
+            { code: "SY", flag: "🇸🇾", name: "Syria", lat: 34.8 },
+            { code: "TW", flag: "🇹🇼", name: "Taiwan", lat: 23.7 },
+            { code: "TJ", flag: "🇹🇯", name: "Tajikistan", lat: 38.9 },
+            { code: "TZ", flag: "🇹🇿", name: "Tanzania", lat: -6.4 },
+            { code: "TH", flag: "🇹🇭", name: "Thailand", lat: 15.9 },
+            { code: "TL", flag: "🇹🇱", name: "Timor-Leste", lat: -8.9 },
+            { code: "TG", flag: "🇹🇬", name: "Togo", lat: 8.6 },
+            { code: "TO", flag: "🇹🇴", name: "Tonga", lat: -21.2 },
+            { code: "TT", flag: "🇹🇹", name: "Trinidad and Tobago", lat: 10.7 },
+            { code: "TN", flag: "🇹🇳", name: "Tunisia", lat: 33.9 },
+            { code: "TR", flag: "🇹🇷", name: "Turkey", lat: 39.0 },
+            { code: "TM", flag: "🇹🇲", name: "Turkmenistan", lat: 39.0 },
+            { code: "TV", flag: "🇹🇻", name: "Tuvalu", lat: -7.1 },
+            { code: "UG", flag: "🇺🇬", name: "Uganda", lat: 1.4 },
+            { code: "UA", flag: "🇺🇦", name: "Ukraine", lat: 48.4 },
+            { code: "AE", flag: "🇦🇪", name: "United Arab Emirates", lat: 23.4 },
+            { code: "GB", flag: "🇬🇧", name: "United Kingdom", lat: 55.4 },
+            { code: "US", flag: "🇺🇸", name: "United States", lat: 36.2 },
+            { code: "UY", flag: "🇺🇾", name: "Uruguay", lat: -32.5 },
+            { code: "UZ", flag: "🇺🇿", name: "Uzbekistan", lat: 41.4 },
+            { code: "VU", flag: "🇻🇺", name: "Vanuatu", lat: -15.4 },
+            { code: "VA", flag: "🇻🇦", name: "Vatican City", lat: 41.9 },
+            { code: "VE", flag: "🇻🇪", name: "Venezuela", lat: 6.4 },
+            { code: "VN", flag: "🇻🇳", name: "Vietnam", lat: 14.1 },
+            { code: "YE", flag: "🇾🇪", name: "Yemen", lat: 15.6 },
+            { code: "ZM", flag: "🇿🇲", name: "Zambia", lat: -13.1 },
+            { code: "ZW", flag: "🇿🇼", name: "Zimbabwe", lat: -19.0 }
+        ];
+
+        function getLocalizedCountryName(countryObj) {
+            const locale = LANG_TO_LOCALE[appPrefs.lang] || 'en';
+            try {
+                if (typeof Intl !== 'undefined' && Intl.DisplayNames) {
+                    const dn = new Intl.DisplayNames([locale], { type: 'region' });
+                    const localized = dn.of(countryObj.code);
+                    if (localized && localized !== countryObj.code) return localized;
+                }
+            } catch (e) {}
+            return countryObj.name;
+        }
+
+        function getLocalizedMonthName(monthIndex0) {
+            const locale = LANG_TO_LOCALE[appPrefs.lang] || 'en';
+            try {
+                const date = new Date(2026, monthIndex0, 15);
+                return new Intl.DateTimeFormat(locale, { month: 'long' }).format(date);
+            } catch (e) {
+                const fallbackMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                return fallbackMonths[monthIndex0];
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 3. 58 SOIL & SURFACE TYPES (WITH DYNAMIC GROUND TEXTURES & DUST COLORS)
+         * ============================================================================
+         */
+        const SURFACE_CATALOG = [
+            // --- Deserts, Dunes & Arid Flats (12) ---
+            { id: "desert_fine_sand", cat: "Deserts & Arid Flats", name: "🏜️ Fine Desert Sand (Erg / Dunes)", heat: 0.96, dust: 1.00, color: [222, 165, 92], pattern: "dunes", hint: "Ideal loose quartz sand grains with intense daytime superheating." },
+            { id: "desert_red_sand", cat: "Deserts & Arid Flats", name: "🏜️ Red Iron-Oxide Desert Sand (Outback)", heat: 0.98, dust: 0.98, color: [194, 89, 54], pattern: "dunes", hint: "Low albedo iron-rich sand absorbs extra heat and forms vivid red vortices." },
+            { id: "desert_white_gypsum", cat: "Deserts & Arid Flats", name: "🏜️ White Gypsum Sand Dunes", heat: 0.62, dust: 0.96, color: [241, 245, 249], pattern: "dunes", hint: "High albedo reflects sunlight, moderating ΔT despite abundant loose sand." },
+            { id: "playa_dry_lakebed", cat: "Deserts & Arid Flats", name: "🏜️ Dry Alkali Playa / Silt Lakebed", heat: 0.88, dust: 0.98, color: [214, 198, 172], pattern: "cracked", hint: "Ultra-fine loose silt crust creates tall, dense, long-lived dust columns." },
+            { id: "salt_flat_crust", cat: "Deserts & Arid Flats", name: "🧂 Hardened Salt Flat / Salar", heat: 0.58, dust: 0.30, color: [236, 240, 241], pattern: "cracked", hint: "Bright crystalline salt crust reflects solar radiation and resists erosion." },
+            { id: "desert_pavement", cat: "Deserts & Arid Flats", name: "🪨 Desert Pavement / Reg Gravel", heat: 0.94, dust: 0.42, color: [168, 138, 108], pattern: "gravel", hint: "Tightly packed pebbles heat strongly but armor underlying silt." },
+            { id: "alluvial_fan_wash", cat: "Deserts & Arid Flats", name: "🏜️ Dry Arid Wash / Arroyo Sand", heat: 0.91, dust: 0.90, color: [204, 168, 122], pattern: "dunes", hint: "Unconsolidated flash-flood sand and silt easily lofted by weak shear." },
+            { id: "loess_silt_plain", cat: "Deserts & Arid Flats", name: "🌾 Windblown Loess Silt Deposit", heat: 0.90, dust: 1.00, color: [212, 182, 132], pattern: "cracked", hint: "Exceptionally fine mineral dust with very low threshold friction velocity." },
+            { id: "caliche_hardpan", cat: "Deserts & Arid Flats", name: "🧱 Sun-Baked Caliche Hardpan", heat: 0.92, dust: 0.55, color: [198, 178, 150], pattern: "cracked", hint: "Cemented calcium carbonate crust heats fast with moderate loose surface dust." },
+            { id: "badlands_bentonite", cat: "Deserts & Arid Flats", name: "🏜️ Badlands Bentonite Clay", heat: 0.89, dust: 0.84, color: [176, 162, 148], pattern: "cracked", hint: "Popcorn-textured weathered clay sheds fine flakes under thermal updrafts." },
+            { id: "sand_sheet_gravel", cat: "Deserts & Arid Flats", name: "🏜️ Coarse Sand & Pea-Gravel Sheet", heat: 0.93, dust: 0.65, color: [188, 152, 112], pattern: "gravel", hint: "Mixed grain sizes generate strong thermal plumes with moderate dust." },
+            { id: "coastal_dry_sand", cat: "Deserts & Arid Flats", name: "🏖️ Dry Upper-Beach Coastal Sand", heat: 0.84, dust: 0.78, color: [232, 212, 168], pattern: "dunes", hint: "Dry backshore sand warmed by midday sun before sea-breeze arrival." },
+
+            // --- Agricultural & Cultivated Soils (11) ---
+            { id: "plowed_dry_loam", cat: "Agricultural & Farm Soils", name: "🚜 Freshly Plowed Dry Loam Field", heat: 0.95, dust: 0.95, color: [156, 112, 74], pattern: "furrows", hint: "Dark tilled soil absorbs solar energy rapidly and exposes loose topsoil." },
+            { id: "fallow_disked_soil", cat: "Agricultural & Farm Soils", name: "🚜 Fallow Harrowed / Disked Cropland", heat: 0.93, dust: 0.94, color: [164, 122, 82], pattern: "furrows", hint: "Pulverized dry clods produce frequent agricultural dust devils." },
+            { id: "dry_clay_soil", cat: "Agricultural & Farm Soils", name: "🟫 Cracked Dry Agricultural Clay", heat: 0.89, dust: 0.74, color: [142, 106, 78], pattern: "cracked", hint: "Desiccated clay shrinks and fractures, releasing fine dust particles." },
+            { id: "sandy_loam_dry", cat: "Agricultural & Farm Soils", name: "🌾 Dry Sandy Loam Farmland", heat: 0.92, dust: 0.90, color: [182, 142, 98], pattern: "furrows", hint: "Low water retention allows rapid morning surface warming." },
+            { id: "silty_clay_loam", cat: "Agricultural & Farm Soils", name: "🌾 Dry Silty Clay Loam", heat: 0.90, dust: 0.86, color: [152, 118, 86], pattern: "furrows", hint: "High silt fraction creates dense, opaque plumes when tilled dry." },
+            { id: "peat_muck_dry", cat: "Agricultural & Farm Soils", name: "⬛ Drained Dry Peat / Organic Muck", heat: 1.00, dust: 0.92, color: [72, 56, 44], pattern: "furrows", hint: "Jet-black organic soil reaches extreme skin temperatures with ultralight dust." },
+            { id: "harvested_wheat_stubble", cat: "Agricultural & Farm Soils", name: "🌾 Harvested Dry Grain Stubble", heat: 0.82, dust: 0.64, color: [212, 186, 114], pattern: "grass", hint: "Golden straw slightly shelters soil while lifting chaff and loose dust." },
+            { id: "fallow_corn_residue", cat: "Agricultural & Farm Soils", name: "🌽 Dry Corn Stalk Residue Field", heat: 0.80, dust: 0.58, color: [194, 164, 104], pattern: "furrows", hint: "Surface residue increases roughness and moderately reduces dust lofting." },
+            { id: "orchard_bare_alley", cat: "Agricultural & Farm Soils", name: "🌳 Dry Orchard Bare Soil Alley", heat: 0.86, dust: 0.78, color: [174, 136, 96], pattern: "furrows", hint: "Sun-baked soil strips between tree rows generate localized thermals." },
+            { id: "overgrazed_pasture", cat: "Agricultural & Farm Soils", name: "🐄 Overgrazed Dry Soil Pasture", heat: 0.88, dust: 0.84, color: [168, 134, 96], pattern: "grass", hint: "Trampled, sparse turf exposes pulverized topsoil to convective suction." },
+            { id: "irrigated_wet_soil", cat: "Agricultural & Farm Soils", name: "💧 Freshly Irrigated / Wet Farmland", heat: 0.34, dust: 0.04, color: [88, 66, 48], pattern: "wet", hint: "Evaporative cooling suppresses ΔT and capillary tension locks soil grains." },
+
+            // --- Volcanic, Rocky & Mineral Surfaces (9) ---
+            { id: "volcanic_ash_tephra", cat: "Volcanic & Mineral", name: "🌋 Dry Volcanic Ash / Tephra Plain", heat: 0.99, dust: 0.99, color: [92, 92, 98], pattern: "dunes", hint: "Dark low-albedo basaltic ash superheats intensely and lofts effortlessly." },
+            { id: "black_basalt_sand", cat: "Volcanic & Mineral", name: "🌋 Black Basalt Lava Sand", heat: 1.00, dust: 0.90, color: [58, 60, 66], pattern: "dunes", hint: "Near-zero albedo creates extreme surface ΔT under clear skies." },
+            { id: "pumice_cinder_flat", cat: "Volcanic & Mineral", name: "🌋 Crushed Pumice & Cinder Flat", heat: 0.92, dust: 0.82, color: [132, 126, 122], pattern: "gravel", hint: "Lightweight porous volcanic grains lift easily in moderate updrafts." },
+            { id: "crushed_limestone", cat: "Volcanic & Mineral", name: "🪨 Crushed White Limestone Gravel", heat: 0.68, dust: 0.66, color: [226, 224, 216], pattern: "gravel", hint: "High reflectivity limits heating, though fine lime powder is easily lofted." },
+            { id: "crushed_granite", cat: "Volcanic & Mineral", name: "🪨 Decomposed Granite (DG)", heat: 0.86, dust: 0.72, color: [184, 168, 148], pattern: "gravel", hint: "Angular quartz-feldspar grit with fine dust matrix." },
+            { id: "red_laterite_soil", cat: "Volcanic & Mineral", name: "🧱 Tropical Dry Laterite Red Soil", heat: 0.91, dust: 0.82, color: [186, 82, 48], pattern: "cracked", hint: "Iron-aluminum rich dry crust sheds fine red-orange dust during dry seasons." },
+            { id: "slate_shale_scree", cat: "Volcanic & Mineral", name: "🪨 Dark Shale / Slate Talus Flat", heat: 0.95, dust: 0.45, color: [84, 88, 96], pattern: "gravel", hint: "Dark rock chips absorb intense heat with moderate fine sediment." },
+            { id: "bedrock_sandstone", cat: "Volcanic & Mineral", name: "🏜️ Bare Sandstone Slickrock", heat: 0.90, dust: 0.18, color: [198, 124, 78], pattern: "cracked", hint: "Generates strong clear-air thermal vortices with minimal loose sand." },
+            { id: "tailings_mine_sand", cat: "Volcanic & Mineral", name: "⛏️ Dry Mineral Tailings / Quarry Fines", heat: 0.89, dust: 0.96, color: [176, 172, 162], pattern: "dunes", hint: "Finely milled dry rock flour is highly susceptible to convective entrainment." },
+
+            // --- Urban, Paved & Industrial Surfaces (10) ---
+            { id: "black_asphalt_lot", cat: "Urban & Paved Surfaces", name: "🛣️ Black Asphalt Parking Lot / Tarmac", heat: 1.00, dust: 0.14, color: [68, 72, 80], pattern: "asphalt", hint: "Extreme thermal superheating (ΔT > 22°C), producing invisible vortices unless debris is present." },
+            { id: "dusty_asphalt_yard", cat: "Urban & Paved Surfaces", name: "🏗️ Dusty Asphalt Storage / Construction Lot", heat: 0.98, dust: 0.62, color: [112, 108, 102], pattern: "asphalt", hint: "Hot tarmac coated with tracked-in dirt makes thermal vortices clearly visible." },
+            { id: "concrete_apron", cat: "Urban & Paved Surfaces", name: "✈️ Sunlit Concrete Apron / Runway", heat: 0.84, dust: 0.12, color: [188, 192, 196], pattern: "asphalt", hint: "Moderate heating with very little loose particulate matter." },
+            { id: "unpaved_dirt_road", cat: "Urban & Paved Surfaces", name: "🛤️ Unpaved Graded Dirt Road / Track", heat: 0.92, dust: 0.94, color: [178, 144, 106], pattern: "gravel", hint: "Vehicle-pulverized road dust lifts readily under midday solar heating." },
+            { id: "gravel_road_pad", cat: "Urban & Paved Surfaces", name: "🪨 Compacted Gravel Pad / Rail Yard", heat: 0.90, dust: 0.56, color: [148, 144, 138], pattern: "gravel", hint: "Good thermal generation with moderate interstitial rock dust." },
+            { id: "construction_graded", cat: "Urban & Paved Surfaces", name: "🚧 Cleared & Graded Construction Site", heat: 0.94, dust: 0.96, color: [186, 152, 112], pattern: "furrows", hint: "Disturbed bare earth without vegetation cover is a prime urban dust devil source." },
+            { id: "dirt_athletic_infield", cat: "Urban & Paved Surfaces", name: "⚾ Dry Clay-Silt Sports Infield / Track", heat: 0.91, dust: 0.88, color: [192, 142, 96], pattern: "dunes", hint: "Classic location for midday schoolyard and stadium dust devils." },
+            { id: "solar_farm_cleared", cat: "Urban & Paved Surfaces", name: "☀️ Solar Farm Graded Desert Soil", heat: 0.92, dust: 0.86, color: [196, 162, 118], pattern: "gravel", hint: "Cleared arid ground with strong sensible heat flux." },
+            { id: "landfill_soil_cap", cat: "Urban & Paved Surfaces", name: "🚜 Dry Exposed Soil Cap / Berm", heat: 0.91, dust: 0.84, color: [164, 138, 106], pattern: "furrows", hint: "Exposed compacted soil mound warmed by direct sunlight." },
+            { id: "rubber_turf_field", cat: "Urban & Paved Surfaces", name: "🏟️ Artificial Turf with Crumb Rubber", heat: 0.99, dust: 0.22, color: [62, 128, 74], pattern: "grass", hint: "Gets blazingly hot in sunlight, spinning up occasional rubber/leaf whirls." },
+
+            // --- Grasslands, Steppe & Scrub (9) ---
+            { id: "sparse_desert_scrub", cat: "Grasslands & Scrub", name: "🌵 Sparse Desert Scrub / Creosote Flat", heat: 0.89, dust: 0.82, color: [196, 164, 116], pattern: "grass", hint: "Wide bare-soil gaps between low shrubs preserve strong heat and dust supply." },
+            { id: "semi_arid_steppe", cat: "Grasslands & Scrub", name: "🌾 Dry Semi-Arid Steppe / Shortgrass", heat: 0.82, dust: 0.62, color: [188, 168, 112], pattern: "grass", hint: "Dormant bunchgrasses with exposed soil patches allow moderate vortex formation." },
+            { id: "dormant_brown_grass", cat: "Grasslands & Scrub", name: "🍂 Dormant Dry Brown Prairie Grass", heat: 0.78, dust: 0.42, color: [184, 162, 108], pattern: "grass", hint: "Dry thatch warms moderately and releases dry leaf/grass debris." },
+            { id: "burned_savanna_ash", cat: "Grasslands & Scrub", name: "🔥 Post-Fire Charred Grassland / Ash", heat: 0.98, dust: 0.95, color: [64, 62, 60], pattern: "dunes", hint: "Blackened surface creates intense thermals and dramatic dark ash whirls." },
+            { id: "sagebrush_basin", cat: "Grasslands & Scrub", name: "🌿 High-Desert Sagebrush Basin", heat: 0.85, dust: 0.72, color: [176, 158, 122], pattern: "grass", hint: "Silty interspaces between sagebrush generate frequent afternoon dust devils." },
+            { id: "lush_green_lawn", cat: "Grasslands & Scrub", name: "🌱 Lush Irrigated Green Turf / Meadow", heat: 0.36, dust: 0.04, color: [52, 148, 68], pattern: "grass", hint: "Transpiration cools leaves near air temperature and binds soil completely." },
+            { id: "tall_dense_prairie", cat: "Grasslands & Scrub", name: "🌾 Tall Dense Unmowed Grass / Reed", heat: 0.48, dust: 0.08, color: [94, 142, 66], pattern: "grass", hint: "Canopy shading and high surface drag suppress near-ground vortex spin-up." },
+            { id: "tundra_dry_lichen", cat: "Grasslands & Scrub", name: "🏔️ Dry Alpine / Arctic Tundra Soil", heat: 0.64, dust: 0.44, color: [138, 134, 114], pattern: "grass", hint: "Weak high-latitude solar angle limits thermal contrast." },
+            { id: "peat_bog_wet", cat: "Grasslands & Scrub", name: "🌿 Saturated Marsh / Wetland Soil", heat: 0.28, dust: 0.02, color: [68, 92, 64], pattern: "wet", hint: "Standing moisture prevents superadiabatic surface heating." },
+
+            // --- Snow, Ice & Wet Surfaces (7) ---
+            { id: "fresh_powder_snow", cat: "Snow, Ice & Wet Ground", name: "❄️ Fresh Dry Powder Snow", heat: 0.14, dust: 0.35, color: [248, 250, 252], pattern: "snow", hint: "High albedo (~85%) reflects sunlight; snow devils require steep terrain shear rather than solar ΔT." },
+            { id: "packed_old_snow", cat: "Snow, Ice & Wet Ground", name: "❄️ Wind-Packed / Crusty Snowpack", heat: 0.18, dust: 0.08, color: [226, 232, 240], pattern: "snow", hint: "Cold radiative surface suppresses convective buoyancy." },
+            { id: "glacier_blue_ice", cat: "Snow, Ice & Wet Ground", name: "🧊 Bare Glacier / Lake Ice", heat: 0.20, dust: 0.02, color: [186, 230, 253], pattern: "snow", hint: "Surface stays locked at or below 0°C, eliminating thermal updrafts." },
+            { id: "mudflat_wet", cat: "Snow, Ice & Wet Ground", name: "💧 Wet Tidal / Rain-Soaked Mudflat", heat: 0.32, dust: 0.02, color: [92, 82, 72], pattern: "wet", hint: "Wet cohesion prevents any dust entrainment." },
+            { id: "rain_dampened_sand", cat: "Snow, Ice & Wet Ground", name: "🌧️ Rain-Dampened Desert Sand", heat: 0.44, dust: 0.05, color: [158, 126, 86], pattern: "wet", hint: "Even light rain temporarily halts dust devils until the top millimeter dries." },
+            { id: "shallow_standing_water", cat: "Snow, Ice & Wet Ground", name: "🌊 Shallow Flooded Playa / Puddles", heat: 0.22, dust: 0.00, color: [56, 132, 168], pattern: "wet", hint: "Water surface acts as a heat sink with zero dust availability." },
+            { id: "frost_covered_soil", cat: "Snow, Ice & Wet Ground", name: "🥶 Morning Frost-Covered Bare Soil", heat: 0.26, dust: 0.06, color: [203, 213, 225], pattern: "snow", hint: "Latent heat of melting frost delays ground warming until late morning." }
+        ];
+
+        /**
+         * ============================================================================
+         * 4. 16 TERRAIN FLATNESS & TOPOGRAPHY OPTIONS
+         * ============================================================================
+         */
+        const TERRAIN_CATALOG = [
+            { id: "endorheic_playa", name: "🪞 Laser-Flat Dry Lakebed / Playa (< 0.1° slope)", score: 1.00, hint: "Zero topographic drag allows symmetrical 360° radial inflow and peak vortex intensification." },
+            { id: "salt_pan_basin", name: "🪞 Expansive Flat Salt Pan / Sabkha (< 0.2°)", score: 0.99, hint: "Uninterrupted multi-kilometer fetch supports long-lived, steady convective plumes." },
+            { id: "alluvial_plain", name: "🏜️ Broad Flat Desert Alluvial Plain (0.2°–0.5°)", score: 0.96, hint: "Classic dust devil terrain with gentle slope and wide unobstructed horizon." },
+            { id: "flat_farmland", name: "🚜 Level Agricultural Plain / Prairie (0.2°–0.8°)", score: 0.94, hint: "Open flat fields enable clean horizontal wind shear convergence." },
+            { id: "coastal_plain", name: "🏖️ Flat Lowland Coastal Plain (0.5°–1°)", score: 0.91, hint: "Open flat fetch prior to afternoon marine breeze penetration." },
+            { id: "high_plateau", name: "🏔️ High-Elevation Flat Mesa / Altiplano (0.5°–1.5°)", score: 0.93, hint: "Intense high-altitude UV radiation on a broad level plateau boosts buoyancy." },
+            { id: "gently_undulating", name: "〰️ Gently Undulating Steppe / Swales (1°–3°)", score: 0.85, hint: "Mild terrain rolls trigger thermal release from warm sun-facing micro-slopes." },
+            { id: "alluvial_fan_apron", name: "📐 Sloping Piedemont Alluvial Fan (2°–5°)", score: 0.82, hint: "Upslope anabatic heating helps initiate thermals along the apron." },
+            { id: "wide_river_valley", name: "🏞️ Broad Flat-Bottomed River Valley (2–5 km wide)", score: 0.80, hint: "Valley-channeled breeze provides consistent directional wind shear." },
+            { id: "rolling_hills", name: "⛰️ Rolling Hills & Open Ridges (5°–10°)", score: 0.68, hint: "Slope-induced turbulence breaks up inflow, yielding shorter-lived vortices." },
+            { id: "dune_field_corridors", name: "🏜️ Interdune Corridors / Large Sand Dunes (8°–15°)", score: 0.72, hint: "Lee-side eddies behind dune crests can trigger spin-up, though fetch is segmented." },
+            { id: "badlands_gullies", name: "🏜️ Dissected Badlands & Gullies (10°–18°)", score: 0.58, hint: "Irregular gullies disrupt low-level radial inflow into developing plumes." },
+            { id: "foothills_broken", name: "⛰️ Broken Foothills & Escarpments (12°–20°)", score: 0.50, hint: "Mechanical eddies from rough terrain shear apart weak thermal columns." },
+            { id: "narrow_canyon", name: "🏞️ Narrow Steep-Walled Canyon / Gorge (> 20°)", score: 0.34, hint: "Topographic shading and gusty canyon channeling suppress coherent vortices." },
+            { id: "dense_urban_core", name: "🏙️ Dense Urban / Suburban Building Grid", score: 0.38, hint: "Buildings create strong wake turbulence that disrupts organized inflow." },
+            { id: "forested_mountains", name: "🌲 Steep Forested Mountain Terrain (> 25°)", score: 0.14, hint: "Canopy drag and steep slopes prevent boundary-layer dust devil formation." }
+        ];
+
+        // DOM References
+        const els = {
+            countrySearch: document.getElementById('countrySearch'),
+            countrySelect: document.getElementById('countrySelect'),
+            countryLatBadge: document.getElementById('countryLatBadge'),
+            monthSelect: document.getElementById('monthSelect'),
+            daySelect: document.getElementById('daySelect'),
+            maxSunElevBadge: document.getElementById('maxSunElevBadge'),
+            sunriseSunsetInfo: document.getElementById('sunriseSunsetInfo'),
+            solarElevNowBadge: document.getElementById('solarElevNowBadge'),
+            timeOfDay: document.getElementById('timeOfDay'),
+            timeOfDayVal: document.getElementById('timeOfDayVal'),
+            dayPhaseBadge: document.getElementById('dayPhaseBadge'),
+            airTemp: document.getElementById('airTemp'),
+            uvIndex: document.getElementById('uvIndex'),
+            cloudCover: document.getElementById('cloudCover'),
+            windSpeedKmh: document.getElementById('windSpeedKmh'),
+            humidity: document.getElementById('humidity'),
+            surfaceSearch: document.getElementById('surfaceSearch'),
+            surfaceType: document.getElementById('surfaceType'),
+            terrainType: document.getElementById('terrainType'),
+
+            airTempPrimaryVal: document.getElementById('airTempPrimaryVal'),
+            airTempSecondaryVal: document.getElementById('airTempSecondaryVal'),
+            uvVal: document.getElementById('uvVal'),
+            uvBadge: document.getElementById('uvBadge'),
+            cloudCoverVal: document.getElementById('cloudCoverVal'),
+            skyStateBadge: document.getElementById('skyStateBadge'),
+            windPrimaryVal: document.getElementById('windPrimaryVal'),
+            windSecondaryVal: document.getElementById('windSecondaryVal'),
+            humidityVal: document.getElementById('humidityVal'),
+            surfaceCountBadge: document.getElementById('surfaceCountBadge'),
+            surfaceHint: document.getElementById('surfaceHint'),
+            surfHeatRating: document.getElementById('surfHeatRating'),
+            surfDustRating: document.getElementById('surfDustRating'),
+            terrainScorePct: document.getElementById('terrainScorePct'),
+            terrainHint: document.getElementById('terrainHint'),
+
+            probDisplay: document.getElementById('probDisplay'),
+            gaugeArc: document.getElementById('gaugeArc'),
+            riskBadge: document.getElementById('riskBadge'),
+            insolationVal: document.getElementById('insolationVal'),
+            vortexVisibilityBadge: document.getElementById('vortexVisibilityBadge'),
+            groundTempVal: document.getElementById('groundTempVal'),
+            deltaTVal: document.getElementById('deltaTVal'),
+            shearStatusShort: document.getElementById('shearStatusShort'),
+            forecastSummary: document.getElementById('forecastSummary'),
+            vortexCanvasWrapper: document.getElementById('vortexCanvasWrapper'),
+
+            skyGradientLayer: document.getElementById('skyGradientLayer'),
+            starsContainer: document.getElementById('starsContainer'),
+            shootingStarsContainer: document.getElementById('shootingStarsContainer'),
+            moonContainer: document.getElementById('moonContainer'),
+            sunContainer: document.getElementById('sunContainer'),
+            sunGlow: document.getElementById('sunGlow'),
+            dynamicCloudsContainer: document.getElementById('dynamicCloudsContainer'),
+            overcastOverlay: document.getElementById('overcastOverlay'),
+            horizonStrip: document.getElementById('horizonStrip')
+        };
+
+        /**
+         * ============================================================================
+         * 5. SIMULATION STATE, FORMATTING HELPERS, SETTINGS & DROPDOWN POPULATORS
+         * ============================================================================
+         */
+        const simState = {
+            probability: 84,
+            windKmh: 12,
+            dustAvailability: 1.0,
+            dustColor: [222, 165, 92],
+            surfacePattern: 'dunes',
+            cloudCover: 10,
+            solarElevationDeg: 55
+        };
+
+        function formatTemp(tempC, decimals = 1) {
+            if (appPrefs.tempUnit === 'F') {
+                const tempF = (tempC * 9 / 5) + 32;
+                return `${tempF.toFixed(decimals)} °F`;
+            }
+            return `${tempC.toFixed(decimals)} °C`;
+        }
+
+        function formatDeltaT(deltaC) {
+            if (appPrefs.tempUnit === 'F') {
+                const deltaF = deltaC * 9 / 5;
+                return `+${deltaF.toFixed(1)} °F`;
+            }
+            return `+${deltaC.toFixed(1)} °C`;
+        }
+
+        function formatWind(kmh) {
+            if (appPrefs.windUnit === 'mph') {
+                return `${Math.round(kmh * 0.621371)} mph`;
+            } else if (appPrefs.windUnit === 'ms') {
+                return `${(kmh / 3.6).toFixed(1)} m/s`;
+            }
+            return `${kmh} km/h`;
+        }
+
+        function toggleSettingsModal() {
+            const modal = document.getElementById('settingsModal');
+            if (!modal) return;
+            modal.classList.toggle('hidden');
+        }
+
+        function updateSettingsButtonsUI() {
+            const activeStyle = `background-color: ${appPrefs.accent}; color: #ffffff; border-color: ${appPrefs.accent};`;
+            const inactiveStyle = `background-color: transparent; color: var(--text-main); border-color: var(--subpanel-border);`;
+
+            const btnLight = document.getElementById('btnLightMode');
+            const btnDark = document.getElementById('btnDarkMode');
+            if (btnLight && btnDark) {
+                btnLight.style.cssText = appPrefs.theme === 'light' ? activeStyle : inactiveStyle;
+                btnDark.style.cssText = appPrefs.theme === 'dark' ? activeStyle : inactiveStyle;
+            }
+
+            const btnC = document.getElementById('btnUnitC');
+            const btnF = document.getElementById('btnUnitF');
+            if (btnC && btnF) {
+                btnC.style.cssText = appPrefs.tempUnit === 'C' ? activeStyle : inactiveStyle;
+                btnF.style.cssText = appPrefs.tempUnit === 'F' ? activeStyle : inactiveStyle;
+            }
+
+            const btnKmh = document.getElementById('btnWindKmh');
+            const btnMph = document.getElementById('btnWindMph');
+            const btnMs = document.getElementById('btnWindMs');
+            if (btnKmh && btnMph && btnMs) {
+                btnKmh.style.cssText = appPrefs.windUnit === 'kmh' ? activeStyle : inactiveStyle;
+                btnMph.style.cssText = appPrefs.windUnit === 'mph' ? activeStyle : inactiveStyle;
+                btnMs.style.cssText = appPrefs.windUnit === 'ms' ? activeStyle : inactiveStyle;
+            }
+        }
+
+        function setTheme(mode) {
+            appPrefs.theme = mode;
+            if (mode === 'dark') {
+                document.body.classList.add('dark-theme');
+            } else {
+                document.body.classList.remove('dark-theme');
+            }
+            updateSettingsButtonsUI();
+            updateForecast();
+        }
+
+        function setAccentColor(hex) {
+            appPrefs.accent = hex;
+            document.documentElement.style.setProperty('--accent-color', hex);
+            const picker = document.getElementById('customColorPicker');
+            if (picker && picker.value.toLowerCase() !== hex.toLowerCase()) {
+                picker.value = hex;
+            }
+            updateSettingsButtonsUI();
+            updateForecast();
+        }
+
+        function setTempUnit(unit) {
+            appPrefs.tempUnit = unit;
+            updateSettingsButtonsUI();
+            updateForecast();
+        }
+
+        function setWindUnit(unit) {
+            appPrefs.windUnit = unit;
+            updateSettingsButtonsUI();
+            updateForecast();
+        }
+
+        function applyTranslations() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (key) el.textContent = t(key);
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-i18n-placeholder');
+                if (key) el.setAttribute('placeholder', t(key));
+            });
+
+            const currentCountry = els.countrySelect.value || 'US';
+            populateCountrySelect(els.countrySearch.value || '');
+            if ([...els.countrySelect.options].some(o => o.value === currentCountry)) {
+                els.countrySelect.value = currentCountry;
+            }
+
+            const currentMonth = parseInt(els.monthSelect.value || '5', 10);
+            const currentDay = parseInt(els.daySelect.value || '21', 10);
+            populateDateSelectors(true, currentMonth, currentDay);
+        }
+
+        function setLanguage(langName) {
+            appPrefs.lang = langName;
+            applyTranslations();
+            updateForecast();
+        }
+
+        function populateLanguageSelect() {
+            const sel = document.getElementById('languageSelect');
+            if (!sel) return;
+            const sorted = [...LANGUAGES_ALPHABETICAL].sort((a, b) => a.localeCompare(b));
+            sel.innerHTML = sorted.map(lang => `<option value="${lang}">${lang}</option>`).join('');
+            sel.value = appPrefs.lang;
+            const countEl = document.getElementById('langCountLabel');
+            if (countEl) countEl.textContent = `${sorted.length}`;
+        }
+
+        function populateCountrySelect(filterText = '') {
+            const prev = els.countrySelect.value || 'US';
+            const q = filterText.trim().toLowerCase();
+            const list = COUNTRIES_DATA.map(c => ({
+                ...c,
+                localizedName: getLocalizedCountryName(c)
+            })).filter(c => {
+                if (!q) return true;
+                return c.name.toLowerCase().includes(q) || c.localizedName.toLowerCase().includes(q) || c.code.toLowerCase().includes(q);
+            }).sort((a, b) => a.localizedName.localeCompare(b.localizedName));
+
+            els.countrySelect.innerHTML = list.map(c => {
+                const hemi = c.lat >= 0 ? 'N' : 'S';
+                return `<option value="${c.code}">${c.flag} ${c.localizedName} (${Math.abs(c.lat).toFixed(1)}°${hemi})</option>`;
+            }).join('');
+
+            if (list.some(c => c.code === prev)) {
+                els.countrySelect.value = prev;
+            } else if (list.length > 0) {
+                els.countrySelect.value = list[0].code;
+            }
+        }
+
+        function updateDayOptions(preferredDay = null) {
+            const monthIdx = parseInt(els.monthSelect.value, 10) || 0;
+            const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+            const maxDays = monthLengths[monthIdx] || 31;
+            const currentDay = preferredDay !== null ? preferredDay : (parseInt(els.daySelect.value, 10) || 21);
+            const clampedDay = Math.min(maxDays, Math.max(1, currentDay));
+
+            let opts = '';
+            for (let d = 1; d <= maxDays; d++) {
+                opts += `<option value="${d}">${d}</option>`;
+            }
+            els.daySelect.innerHTML = opts;
+            els.daySelect.value = String(clampedDay);
+        }
+
+        function populateDateSelectors(preserveCurrent = false, savedMonth = 5, savedDay = 21) {
+            let monthOpts = '';
+            for (let m = 0; m < 12; m++) {
+                monthOpts += `<option value="${m}">${getLocalizedMonthName(m)}</option>`;
+            }
+            els.monthSelect.innerHTML = monthOpts;
+            els.monthSelect.value = String(preserveCurrent ? savedMonth : 5);
+            updateDayOptions(preserveCurrent ? savedDay : 21);
+        }
+
+        function populateSurfaceSelect(filterText = '') {
+            const prev = els.surfaceType.value || 'desert_fine_sand';
+            const q = filterText.trim().toLowerCase();
+            const filtered = SURFACE_CATALOG.filter(s => {
+                if (!q) return true;
+                return s.name.toLowerCase().includes(q) || s.cat.toLowerCase().includes(q) || s.hint.toLowerCase().includes(q);
+            });
+
+            const groups = {};
+            filtered.forEach(s => {
+                if (!groups[s.cat]) groups[s.cat] = [];
+                groups[s.cat].push(s);
+            });
+
+            let html = '';
+            Object.keys(groups).forEach(cat => {
+                html += `<optgroup label="${cat}">`;
+                groups[cat].forEach(s => {
+                    html += `<option value="${s.id}">${s.name}</option>`;
+                });
+                html += `</optgroup>`;
+            });
+
+            els.surfaceType.innerHTML = html;
+            els.surfaceCountBadge.textContent = `${filtered.length}`;
+            if (filtered.some(s => s.id === prev)) {
+                els.surfaceType.value = prev;
+            } else if (filtered.length > 0) {
+                els.surfaceType.value = filtered[0].id;
+            }
+        }
+
+        function populateTerrainSelect() {
+            els.terrainType.innerHTML = TERRAIN_CATALOG.map(item => `<option value="${item.id}">${item.name}</option>`).join('');
+            els.terrainType.value = 'alluvial_plain';
+        }
+
+        /**
+         * ============================================================================
+         * 6. SPHERICAL SOLAR ASTRONOMY, 185 NIGHT STARS & TRUE PROPORTIONAL CLOUDS
+         * ============================================================================
+         */
+        let shootingStarTimer = null;
+        let cloudEntities = [];
+        let lastCloudFrameTime = null;
+
+        function spawnShootingStar() {
+            if (!els.shootingStarsContainer) return;
+            const isNightVisible = parseFloat(els.shootingStarsContainer.style.opacity || '0') > 0.1;
+            if (!isNightVisible) return;
+
+            const star = document.createElement('div');
+            star.className = 'shooting-star-el';
+
+            // Random start position across upper/mid sky and varying angle
+            const startX = 5 + Math.random() * 68;
+            const startY = 4 + Math.random() * 44;
+            const angleDeg = 16 + Math.random() * 26;
+            const scale = 0.75 + Math.random() * 0.65;
+
+            star.style.left = `${startX.toFixed(1)}%`;
+            star.style.top = `${startY.toFixed(1)}%`;
+            star.style.rotate = `${angleDeg.toFixed(1)}deg`;
+            star.style.scale = `${scale.toFixed(2)}`;
+
+            els.shootingStarsContainer.appendChild(star);
+            setTimeout(() => {
+                if (star.parentNode) star.parentNode.removeChild(star);
+            }, 1500);
+        }
+
+        function startShootingStarLoop() {
+            if (shootingStarTimer) clearInterval(shootingStarTimer);
+            shootingStarTimer = setInterval(spawnShootingStar, 5000);
+        }
+
+        function animateCloudsLoop(now) {
+            if (!lastCloudFrameTime) lastCloudFrameTime = now;
+            const dt = Math.min(0.1, (now - lastCloudFrameTime) / 1000);
+            lastCloudFrameTime = now;
+
+            // Continuous horizontal speed driven by current wind speed (smoothly updates without resetting positions)
+            const baseDriftPctPerSec = 0.28 + (simState.windKmh * 0.085);
+
+            for (let i = 0; i < cloudEntities.length; i++) {
+                const c = cloudEntities[i];
+                c.x += baseDriftPctPerSec * c.speedFactor * dt;
+                if (c.x > 118) {
+                    c.x = -18 - ((i * 7) % 14);
+                }
+                if (c.visible) {
+                    c.el.style.left = `${c.x.toFixed(2)}%`;
+                }
+            }
+
+            requestAnimationFrame(animateCloudsLoop);
+        }
+
+        function initStarsAndClouds() {
+            let starsHtml = '';
+            for (let i = 0; i < 185; i++) {
+                const x = ((Math.sin(i * 12.9898 + 1.3) * 43758.5453) % 1 + 1) % 1 * 100;
+                const y = ((Math.sin(i * 78.233 + 4.7) * 29413.1234) % 1 + 1) % 1 * 84;
+                const tier = i % 12;
+                const size = tier === 0 ? 3.2 : (tier < 4 ? 2.2 : 1.4);
+                const tint = tier === 1 ? '#bae6fd' : (tier === 2 ? '#fef08a' : '#ffffff');
+                const glow = tier === 0 ? 'box-shadow: 0 0 6px rgba(255,255,255,0.9);' : '';
+                const dur = 1.8 + (i % 7) * 0.55;
+                const delay = (i % 11) * 0.35;
+                starsHtml += `<div class="absolute rounded-full star-twinkle" style="left:${x.toFixed(2)}%; top:${y.toFixed(2)}%; width:${size}px; height:${size}px; background-color:${tint}; ${glow} --twinkle-dur:${dur}s; --twinkle-delay:${delay}s;"></div>`;
+            }
+            els.starsContainer.innerHTML = starsHtml;
+
+            // 120 organic, randomly staggered small, medium & large cumulus clouds spanning -18% to 118%
+            // so there is never a vertical seam and 100% cloud cover forms a thick, unbroken overcast blanket
+            const totalClouds = 120;
+            let cloudsHtml = '';
+
+            const sizePattern = [0.44, 0.58, 1.42, 0.74, 1.72, 0.50, 1.22, 0.88, 1.62, 0.64, 1.35, 1.05];
+
+            const pseudoRand = (seed) => {
+                const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
+                return v - Math.floor(v);
+            };
+
+            for (let idx = 0; idx < totalClouds; idx++) {
+                // Stratified pseudo-random placement across the full wrap span (-18% to 118%) and full height (2% to 98%)
+                const rx = pseudoRand(idx + 1.17);
+                const ry = pseudoRand(idx * 2.31 + 9.41);
+                const rJitter = pseudoRand(idx * 3.73 + 4.19);
+
+                const x = -18 + rx * 136;
+                const y = 2 + ry * 96;
+
+                const scale = sizePattern[idx % sizePattern.length] * (0.9 + rJitter * 0.24);
+                const isSmall = scale < 0.75;
+
+                // Ensure at 1%-4% only 1-2 small clouds appear; at 50% half the sky is covered organically;
+                // and from 85%-100% dense overlapping cloud layers completely cover the sky
+                let threshold;
+                if (idx === 14) {
+                    threshold = 1; // 1st small cloud at 1%
+                } else if (idx === 53) {
+                    threshold = 3; // 2nd small cloud at 3%
+                } else if (idx === 29) {
+                    threshold = 5; // 3rd small cloud at 5%
+                } else {
+                    const permute = (idx * 43 + 17) % totalClouds;
+                    const basePct = 6 + ((permute + 0.5) / totalClouds) * 94;
+                    threshold = isSmall
+                        ? Math.max(6, Math.min(94, Math.round(basePct * 0.88)))
+                        : Math.max(10, Math.min(100, Math.round(6 + basePct * 0.94)));
+                }
+
+                // Subtle speed variation so clouds drift naturally without forming vertical bands
+                const speedFactor = 0.86 + pseudoRand(idx * 5.13) * 0.28;
+
+                cloudsHtml += `
+                    <div class="sky-cloud-item absolute -translate-x-1/2 -translate-y-1/2 transition-opacity duration-300"
+                         data-idx="${idx}"
+                         data-threshold="${threshold}"
+                         data-scale="${scale.toFixed(3)}"
+                         data-x="${x.toFixed(2)}"
+                         data-speed="${speedFactor.toFixed(3)}"
+                         style="left: ${x.toFixed(2)}%; top: ${y.toFixed(2)}%; opacity: 0;">
+                        <svg class="cloud-svg-node" style="transform: scale(${scale.toFixed(3)}); filter: drop-shadow(0 8px 12px rgba(15, 23, 42, 0.14));" width="260" height="112" viewBox="0 0 340 145" fill="none">
+                            <defs>
+                                <linearGradient id="realCloudBody${idx}" x1="170" y1="12" x2="170" y2="132" gradientUnits="userSpaceOnUse">
+                                    <stop class="cloud-stop-top" offset="0%" stop-color="#ffffff" stop-opacity="0.99"/>
+                                    <stop class="cloud-stop-mid" offset="52%" stop-color="#f1f5f9" stop-opacity="0.96"/>
+                                    <stop class="cloud-stop-low" offset="82%" stop-color="#cbd5e1" stop-opacity="0.95"/>
+                                    <stop class="cloud-stop-base" offset="100%" stop-color="#94a3b8" stop-opacity="0.94"/>
+                                </linearGradient>
+                                <radialGradient id="cloudHighlight${idx}" cx="45%" cy="28%" r="55%">
+                                    <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+                                    <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                                </radialGradient>
+                            </defs>
+                            <!-- Main Multi-Turret Cumulus Silhouette -->
+                            <path d="M46 126H294C318 126 334 108 334 86C334 66 319 50 299 48C295 28 277 14 256 14C244 14 233 19 225 26C215 12 198 4 179 4C152 4 129 21 122 45C114 40 104 37 93 37C67 37 46 56 43 81C24 84 10 99 10 116C10 122 25 126 46 126Z"
+                                  fill="url(#realCloudBody${idx})"/>
+                            <!-- Sunlit Upper Billow Highlights -->
+                            <circle cx="178" cy="44" r="36" fill="url(#cloudHighlight${idx})"/>
+                            <circle cx="252" cy="52" r="28" fill="url(#cloudHighlight${idx})"/>
+                            <circle cx="96" cy="68" r="26" fill="url(#cloudHighlight${idx})"/>
+                            <!-- Soft Underside Shadow Contour -->
+                            <path d="M32 118C74 124 266 124 312 116C304 123 288 126 270 126H64C48 126 38 123 32 118Z" fill="#64748b" fill-opacity="0.28"/>
+                        </svg>
+                    </div>
+                `;
+            }
+            els.dynamicCloudsContainer.innerHTML = cloudsHtml;
+
+            cloudEntities = Array.from(els.dynamicCloudsContainer.querySelectorAll('.sky-cloud-item')).map(el => ({
+                el,
+                svg: el.querySelector('.cloud-svg-node'),
+                threshold: parseInt(el.getAttribute('data-threshold'), 10),
+                baseScale: parseFloat(el.getAttribute('data-scale')),
+                x: parseFloat(el.getAttribute('data-x')),
+                speedFactor: parseFloat(el.getAttribute('data-speed')),
+                visible: false
+            }));
+        }
+
+        function computeSolarGeometry(latDeg, monthIdx, dayOfMonth, hourFloat) {
+            const monthLengths = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+            let dayOfYear = dayOfMonth;
+            for (let m = 0; m < monthIdx; m++) dayOfYear += monthLengths[m];
+
+            const declRad = (23.44 * Math.PI / 180) * Math.sin((2 * Math.PI / 365) * (dayOfYear - 81));
+            const latRad = latDeg * Math.PI / 180;
+            const hourAngleRad = ((hourFloat - 12.0) * 15.0) * Math.PI / 180;
+
+            const sinElev = Math.sin(latRad) * Math.sin(declRad) +
+                            Math.cos(latRad) * Math.cos(declRad) * Math.cos(hourAngleRad);
+            const elevRad = Math.asin(Math.max(-1, Math.min(1, sinElev)));
+            const elevDeg = elevRad * 180 / Math.PI;
+            const maxNoonDeg = 90 - Math.abs(latDeg - (declRad * 180 / Math.PI));
+
+            const cosH0 = -Math.tan(latRad) * Math.tan(declRad);
+            let sunriseStr = "--:--";
+            let sunsetStr = "--:--";
+            let isPolarNight = false;
+            let isMidnightSun = false;
+
+            if (cosH0 >= 1) {
+                isPolarNight = true;
+                sunriseStr = "00:00";
+                sunsetStr = "00:00";
+            } else if (cosH0 <= -1) {
+                isMidnightSun = true;
+                sunriseStr = "00:00";
+                sunsetStr = "24:00";
+            } else {
+                const h0Hours = (Math.acos(cosH0) * 180 / Math.PI) / 15.0;
+                const sr = 12.0 - h0Hours;
+                const ss = 12.0 + h0Hours;
+                const formatHr = (h) => {
+                    const hh = Math.floor(h);
+                    const mm = Math.round((h - hh) * 60);
+                    return `${String(hh).padStart(2, '0')}:${String(mm === 60 ? 59 : mm).padStart(2, '0')}`;
+                };
+                sunriseStr = formatHr(sr);
+                sunsetStr = formatHr(ss);
+            }
+
+            return {
+                elevDeg,
+                maxNoonDeg: Math.max(0, maxNoonDeg),
+                sunriseStr,
+                sunsetStr,
+                isPolarNight,
+                isMidnightSun
+            };
+        }
+
+        function updateSkyAndCelestialCycle(hourFloat, cloudCover, solarGeom, windKmh = 12) {
+            const elevDeg = solarGeom.elevDeg;
+            const sunX = Math.max(6, Math.min(94, 50 + ((hourFloat - 12.0) / 12.0) * 84));
+            const clampedElev = Math.max(-25, Math.min(90, elevDeg));
+            const sunY = 78 - (clampedElev / 90) * 68;
+
+            els.sunContainer.style.left = `${sunX.toFixed(1)}%`;
+            els.sunContainer.style.top = `${sunY.toFixed(1)}%`;
+
+            const isNight = elevDeg <= -4;
+            const isTwilight = elevDeg > -4 && elevDeg <= 10;
+
+            let skyBg = '';
+            if (isNight) {
+                skyBg = 'linear-gradient(180deg, #020617 0%, #070b1e 42%, #0f172a 80%, #1e293b 100%)';
+            } else if (isTwilight) {
+                skyBg = appPrefs.theme === 'dark'
+                    ? 'linear-gradient(180deg, #0f172a 0%, #1e3a8a 38%, #9a3412 78%, #d97706 100%)'
+                    : 'linear-gradient(180deg, #0369a1 0%, #3b82f6 36%, #f59e0b 76%, #fde68a 100%)';
+            } else {
+                skyBg = appPrefs.theme === 'dark'
+                    ? 'linear-gradient(180deg, #082f49 0%, #0369a1 38%, #0284c7 75%, #38bdf8 100%)'
+                    : 'linear-gradient(180deg, #0369a1 0%, #0284c7 28%, #38bdf8 68%, #bae6fd 92%, #fef3c7 100%)';
+            }
+            els.skyGradientLayer.style.background = skyBg;
+
+            const clearFraction = Math.max(0, 1 - cloudCover / 100);
+            if (elevDeg > -1.5) {
+                const sunAlpha = Math.min(1, (elevDeg + 2.0) / 6.0) * clearFraction;
+                els.sunContainer.style.opacity = Math.max(0, sunAlpha).toFixed(2);
+                els.sunGlow.style.opacity = Math.max(0, sunAlpha * 0.9).toFixed(2);
+                els.starsContainer.style.opacity = '0';
+                els.shootingStarsContainer.style.opacity = '0';
+                els.moonContainer.style.opacity = '0';
+            } else {
+                els.sunContainer.style.opacity = '0';
+                const nightIntensity = Math.min(1, Math.abs(elevDeg + 1.5) / 10.0);
+                els.starsContainer.style.opacity = (nightIntensity * clearFraction).toFixed(2);
+                els.shootingStarsContainer.style.opacity = (nightIntensity * clearFraction).toFixed(2);
+                els.moonContainer.style.opacity = (nightIntensity * clearFraction * 0.94).toFixed(2);
+            }
+
+            // Expand cloud puffs generously as overcast approaches 100% so zero sky gaps remain at 100%
+            const overcastScaleBoost = cloudCover > 70 ? 1 + ((cloudCover - 70) / 30) * 0.72 : 1.0;
+            const greyTintStrength = cloudCover > 60 ? Math.min(1, (cloudCover - 60) / 40) : 0;
+
+            for (let i = 0; i < cloudEntities.length; i++) {
+                const c = cloudEntities[i];
+                if (cloudCover === 0 || cloudCover < c.threshold) {
+                    c.visible = false;
+                    c.el.style.opacity = '0';
+                } else {
+                    c.visible = true;
+                    c.el.style.left = `${c.x.toFixed(2)}%`;
+                    const fadeIn = cloudCover >= 95
+                        ? 1.0
+                        : Math.min(0.99, 0.86 + ((cloudCover - c.threshold) / 8) * 0.13);
+                    c.el.style.opacity = fadeIn.toFixed(2);
+
+                    const effectiveScale = c.baseScale * overcastScaleBoost;
+                    const brightness = (1 - greyTintStrength * 0.28).toFixed(2);
+                    const saturate = (1 - greyTintStrength * 0.55).toFixed(2);
+                    c.svg.style.transform = `scale(${effectiveScale.toFixed(2)})`;
+                    c.svg.style.filter = `brightness(${brightness}) saturate(${saturate}) drop-shadow(0 8px 12px rgba(15, 23, 42, 0.16))`;
+                }
+            }
+
+            // Apply a rich overcast grey veil at 100% cloud cover so the entire sky is completely covered
+            if (cloudCover >= 100) {
+                els.overcastOverlay.style.opacity = '0.72';
+                els.horizonStrip.style.opacity = '0';
+            } else if (cloudCover > 70) {
+                const greyAlpha = Math.pow((cloudCover - 70) / 30, 1.25) * 0.64;
+                els.overcastOverlay.style.opacity = greyAlpha.toFixed(2);
+                els.horizonStrip.style.opacity = (1 - greyAlpha * 1.4).toFixed(2);
+            } else {
+                els.overcastOverlay.style.opacity = '0';
+                els.horizonStrip.style.opacity = isNight ? '0.12' : '0.9';
+            }
+
+            if (cloudCover >= 100) {
+                els.vortexCanvasWrapper.style.background = 'linear-gradient(180deg, #64748b 0%, #94a3b8 70%, #cbd5e1 100%)';
+            } else if (isNight) {
+                els.vortexCanvasWrapper.style.background = 'linear-gradient(180deg, #0f172a 0%, #1e293b 70%, #334155 100%)';
+            } else if (isTwilight) {
+                els.vortexCanvasWrapper.style.background = 'linear-gradient(180deg, #7dd3fc 0%, #fed7aa 65%, #fef3c7 100%)';
+            } else {
+                els.vortexCanvasWrapper.style.background = 'linear-gradient(180deg, #bae6fd 0%, #e0f2fe 65%, #fef3c7 100%)';
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 7. METEOROLOGICAL PHYSICS ENGINE
+         * ============================================================================
+         */
+        function evaluateWindKmh(kmh) {
+            if (kmh < 1.5) {
+                return { score: 0.28, short: t('shearCalm') };
+            } else if (kmh < 6) {
+                const score = 0.28 + ((kmh - 1.5) / 4.5) * 0.62;
+                return { score, short: t('shearLight') };
+            } else if (kmh <= 18) {
+                const dist = Math.abs(kmh - 11.5);
+                const score = 1.0 - (dist / 6.5) * 0.08;
+                return { score, short: t('shearOptimal') };
+            } else if (kmh <= 32) {
+                const score = 0.92 - ((kmh - 18) / 14) * 0.62;
+                return { score, short: kmh <= 24 ? t('shearBreezy') : t('shearStrong') };
+            } else {
+                const score = Math.max(0.02, 0.30 - ((kmh - 32) / 33) * 0.28);
+                return { score, short: t('shearWindy') };
+            }
+        }
+
+        function updateForecast() {
+            const countryObj = COUNTRIES_DATA.find(c => c.code === els.countrySelect.value) || COUNTRIES_DATA.find(c => c.code === 'US');
+            const monthIdx = parseInt(els.monthSelect.value, 10) || 0;
+            const dayOfMonth = parseInt(els.daySelect.value, 10) || 1;
+            const hourFloat = parseFloat(els.timeOfDay.value);
+            const airTemp = parseFloat(els.airTemp.value);
+            const uvIndex = parseFloat(els.uvIndex.value);
+            const cloudCover = parseInt(els.cloudCover.value, 10);
+            const windKmh = parseInt(els.windSpeedKmh.value, 10);
+            const humidity = parseInt(els.humidity.value, 10);
+
+            const surfaceObj = SURFACE_CATALOG.find(s => s.id === els.surfaceType.value) || SURFACE_CATALOG[0];
+            const terrainObj = TERRAIN_CATALOG.find(t => t.id === els.terrainType.value) || TERRAIN_CATALOG[2];
+
+            const solarGeom = computeSolarGeometry(countryObj.lat, monthIdx, dayOfMonth, hourFloat);
+
+            const hemi = countryObj.lat >= 0 ? 'N' : 'S';
+            els.countryLatBadge.textContent = `${Math.abs(countryObj.lat).toFixed(1)}°${hemi}`;
+            els.maxSunElevBadge.textContent = `☀️ Max ${Math.round(solarGeom.maxNoonDeg)}°`;
+            els.sunriseSunsetInfo.textContent = `🌅 ${solarGeom.sunriseStr} • 🌇 ${solarGeom.sunsetStr}`;
+            els.solarElevNowBadge.textContent = `∠ ${Math.round(solarGeom.elevDeg)}°`;
+
+            const hrs = Math.floor(hourFloat);
+            const mins = Math.round((hourFloat - hrs) * 60);
+            els.timeOfDayVal.textContent = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+
+            updateSkyAndCelestialCycle(hourFloat, cloudCover, solarGeom, windKmh);
+
+            if (solarGeom.isPolarNight && solarGeom.elevDeg <= 0) {
+                els.dayPhaseBadge.textContent = t('phasePolarNight');
+                els.dayPhaseBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-sky-200 border border-slate-600';
+            } else if (solarGeom.elevDeg <= 0) {
+                els.dayPhaseBadge.textContent = t('phaseNight');
+                els.dayPhaseBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-sky-200 border border-slate-600';
+            } else if (solarGeom.isMidnightSun && (hourFloat < 4 || hourFloat > 20)) {
+                els.dayPhaseBadge.textContent = t('phaseMidnightSun');
+                els.dayPhaseBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+            } else if (hourFloat < 10.5) {
+                els.dayPhaseBadge.textContent = t('phaseMorning');
+                els.dayPhaseBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+            } else if (hourFloat <= 16.0) {
+                els.dayPhaseBadge.textContent = t('phasePeak');
+                els.dayPhaseBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-900 border border-orange-300';
+            } else {
+                els.dayPhaseBadge.textContent = t('phaseAfternoon');
+                els.dayPhaseBadge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300';
+            }
+
+            els.airTempPrimaryVal.textContent = formatTemp(airTemp, 1);
+            if (appPrefs.tempUnit === 'F') {
+                els.airTempSecondaryVal.textContent = `${airTemp.toFixed(1)} °C`;
+                document.getElementById('tempMinTick').textContent = '❄️ 23°F';
+                document.getElementById('tempMid1Tick').textContent = '🌤️ 68°F';
+                document.getElementById('tempMid2Tick').textContent = '☀️ 95°F';
+                document.getElementById('tempMaxTick').textContent = '🔥 126°F';
+            } else {
+                els.airTempSecondaryVal.textContent = `${Math.round(airTemp * 9 / 5 + 32)} °F`;
+                document.getElementById('tempMinTick').textContent = '❄️ -5°C';
+                document.getElementById('tempMid1Tick').textContent = '🌤️ 20°C';
+                document.getElementById('tempMid2Tick').textContent = '☀️ 35°C';
+                document.getElementById('tempMaxTick').textContent = '🔥 52°C';
+            }
+
+            els.windPrimaryVal.textContent = formatWind(windKmh);
+            if (appPrefs.windUnit === 'mph') {
+                els.windSecondaryVal.textContent = `${windKmh} km/h`;
+                document.getElementById('windMinTick').textContent = '🍃 0';
+                document.getElementById('windOptTick').textContent = '✨ 4–11';
+                document.getElementById('windMaxTick').textContent = '🌬️ 40 mph';
+            } else if (appPrefs.windUnit === 'ms') {
+                els.windSecondaryVal.textContent = `${windKmh} km/h`;
+                document.getElementById('windMinTick').textContent = '🍃 0';
+                document.getElementById('windOptTick').textContent = '✨ 1.7–5.0';
+                document.getElementById('windMaxTick').textContent = '🌬️ 18 m/s';
+            } else {
+                els.windSecondaryVal.textContent = `${(windKmh / 3.6).toFixed(1)} m/s`;
+                document.getElementById('windMinTick').textContent = '🍃 0';
+                document.getElementById('windOptTick').textContent = '✨ 6–18';
+                document.getElementById('windMaxTick').textContent = '🌬️ 65 km/h';
+            }
+
+            els.uvVal.textContent = uvIndex.toFixed(1);
+            els.cloudCoverVal.textContent = cloudCover;
+            els.humidityVal.textContent = humidity;
+
+            els.surfaceHint.textContent = surfaceObj.hint;
+            els.surfHeatRating.textContent = `${Math.round(surfaceObj.heat * 100)}%`;
+            els.surfDustRating.textContent = `${Math.round(surfaceObj.dust * 100)}%`;
+            els.terrainScorePct.textContent = `${Math.round(terrainObj.score * 100)}%`;
+            els.terrainHint.textContent = terrainObj.hint;
+
+            if (uvIndex === 0 || solarGeom.elevDeg <= 0) {
+                els.uvBadge.textContent = t('uvNone');
+                els.uvBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-500 text-white';
+            } else if (uvIndex < 3) {
+                els.uvBadge.textContent = t('uvLow');
+                els.uvBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-emerald-600 text-white';
+            } else if (uvIndex < 6) {
+                els.uvBadge.textContent = t('uvMod');
+                els.uvBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-yellow-500 text-slate-900';
+            } else if (uvIndex < 8) {
+                els.uvBadge.textContent = t('uvHigh');
+                els.uvBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-orange-500 text-white';
+            } else if (uvIndex < 11) {
+                els.uvBadge.textContent = t('uvVHigh');
+                els.uvBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-red-600 text-white';
+            } else {
+                els.uvBadge.textContent = t('uvExtreme');
+                els.uvBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-700 text-white';
+            }
+
+            if (cloudCover === 0) {
+                els.skyStateBadge.textContent = t('skyClear');
+                els.skyStateBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-600 text-white';
+            } else if (cloudCover <= 25) {
+                els.skyStateBadge.textContent = t('skySunny');
+                els.skyStateBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-sky-500 text-white';
+            } else if (cloudCover <= 65) {
+                els.skyStateBadge.textContent = t('skyPartly');
+                els.skyStateBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-500 text-white';
+            } else if (cloudCover < 100) {
+                els.skyStateBadge.textContent = t('skyCloudy');
+                els.skyStateBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-600 text-white';
+            } else {
+                els.skyStateBadge.textContent = t('skyOvercast');
+                els.skyStateBadge.className = 'text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-800 text-white';
+            }
+
+            const clearSkyFactor = Math.pow(Math.max(0, 1 - cloudCover / 100), 1.45);
+            const uvSolarFactor = Math.min(1.15, uvIndex / 10.5);
+            const sinSolarElev = solarGeom.elevDeg <= 0 ? 0 : Math.sin(solarGeom.elevDeg * Math.PI / 180);
+            const diurnalHeatingFactor = Math.pow(sinSolarElev, 0.78);
+            const solarInsolationWm2 = Math.round(1120 * uvSolarFactor * clearSkyFactor * diurnalHeatingFactor);
+            els.insolationVal.textContent = solarInsolationWm2;
+
+            const drynessBoost = 1.0 + ((50 - humidity) / 100) * 0.32;
+            const windCoolingFactor = 1.0 - Math.min(0.42, (windKmh / 65) * 0.42);
+            const rawDeltaT = (solarInsolationWm2 / 1050) * 24.5 * surfaceObj.heat * drynessBoost * windCoolingFactor;
+            const deltaT = Math.max(0, rawDeltaT);
+            const estGroundTemp = airTemp + deltaT;
+
+            els.groundTempVal.textContent = formatTemp(estGroundTemp, 1);
+            els.deltaTVal.textContent = formatDeltaT(deltaT);
+
+            const airTempSupport = airTemp < 0 ? 0.15 : Math.min(1.0, 0.52 + (Math.max(0, airTemp) / 38) * 0.48);
+            const deltaTScore = Math.min(1.0, Math.pow(deltaT / 15.0, 1.15));
+            const thermalBuoyancyScore = deltaTScore * airTempSupport;
+
+            const windEval = evaluateWindKmh(windKmh);
+            els.shearStatusShort.textContent = windEval.short;
+
+            const surfaceScore = (0.35 * surfaceObj.heat) + (0.65 * surfaceObj.dust);
+            const humidityScore = Math.max(0.10, 1.0 - Math.pow(humidity / 100, 1.45) * 0.88);
+            const terrainScore = terrainObj.score;
+
+            let probability = 0;
+            if (cloudCover >= 100 || uvIndex <= 0 || solarGeom.elevDeg <= 0) {
+                probability = 0;
+            } else {
+                const coreProduct =
+                    Math.pow(Math.max(0.001, thermalBuoyancyScore), 0.38) *
+                    Math.pow(Math.max(0.001, windEval.score), 0.26) *
+                    Math.pow(Math.max(0.001, surfaceScore), 0.22) *
+                    Math.pow(Math.max(0.001, terrainScore), 0.14);
+
+                const envModifier = (0.55 * humidityScore) + (0.45 * clearSkyFactor);
+                let rawPct = coreProduct * (0.38 + 0.72 * envModifier) * 100;
+
+                if (deltaT < 5.0) {
+                    rawPct *= Math.pow(deltaT / 5.0, 1.5);
+                }
+
+                probability = Math.max(0, Math.min(99, Math.round(rawPct)));
+            }
+
+            simState.probability = probability;
+            simState.windKmh = windKmh;
+            simState.dustAvailability = surfaceObj.dust;
+            simState.dustColor = surfaceObj.color;
+            simState.surfacePattern = surfaceObj.pattern;
+            simState.cloudCover = cloudCover;
+            simState.solarElevationDeg = solarGeom.elevDeg;
+
+            els.probDisplay.textContent = probability;
+            const circumference = 414.69;
+            els.gaugeArc.style.strokeDashoffset = circumference - (probability / 100) * circumference;
+
+            // Compute individual category probabilities (Category 0 to Category 5)
+            // Driven by overall formation probability, thermal buoyancy ΔT, terrain flatness, and ambient wind support
+            const strengthFactor = Math.min(1.0, (deltaT / 22.0) * 0.65 + (terrainObj.score * 0.25) + (Math.min(windKmh, 28) / 28) * 0.10);
+            const catWeights = [
+                1.00,                                                        // Cat 0 (< 25 km/h)
+                0.32 + 0.56 * strengthFactor,                                // Cat 1 (25-40 km/h)
+                0.08 + 0.44 * Math.pow(strengthFactor, 1.35),                // Cat 2 (41-65 km/h)
+                0.01 + 0.24 * Math.pow(strengthFactor, 1.85),                // Cat 3 (66-80 km/h)
+                Math.max(0, 0.10 * Math.pow(strengthFactor, 2.4) - 0.005),   // Cat 4 (80-100 km/h)
+                Math.max(0, 0.035 * Math.pow(strengthFactor, 3.1) - 0.004)   // Cat 5 (> 100 km/h)
+            ];
+
+            catWeights.forEach((w, idx) => {
+                const catEl = document.getElementById(`cat${idx}Prob`);
+                if (catEl) {
+                    const catPct = probability === 0 ? 0 : Math.max(0, Math.min(99, Math.round(probability * w)));
+                    catEl.textContent = `${catPct}%`;
+                }
+            });
+
+            // Update Information card wind ranges to match selected wind unit (km/h, mph, or m/s)
+            const fmtCatRange = (lowKmh, highKmh) => {
+                if (appPrefs.windUnit === 'mph') {
+                    const l = Math.round(lowKmh * 0.621371);
+                    const h = highKmh ? Math.round(highKmh * 0.621371) : null;
+                    if (lowKmh === 0) return `Windspeeds less than ${h} mph`;
+                    if (!h) return `Windspeeds more than ${l} mph`;
+                    return `${l}–${h} mph windspeeds`;
+                } else if (appPrefs.windUnit === 'ms') {
+                    const l = (lowKmh / 3.6).toFixed(1);
+                    const h = highKmh ? (highKmh / 3.6).toFixed(1) : null;
+                    if (lowKmh === 0) return `Windspeeds less than ${h} m/s`;
+                    if (!h) return `Windspeeds more than ${l} m/s`;
+                    return `${l}–${h} m/s windspeeds`;
+                }
+                if (lowKmh === 0) return `Windspeeds less than ${highKmh} km/h`;
+                if (!highKmh) return `Windspeeds more than ${lowKmh} km/h`;
+                return `${lowKmh}–${highKmh} km/h windspeeds`;
+            };
+
+            const info0 = document.getElementById('infoCat0Range');
+            const info1 = document.getElementById('infoCat1Range');
+            const info2 = document.getElementById('infoCat2Range');
+            const info3 = document.getElementById('infoCat3Range');
+            const info4 = document.getElementById('infoCat4Range');
+            const info5 = document.getElementById('infoCat5Range');
+            if (info0) info0.textContent = fmtCatRange(0, 25);
+            if (info1) info1.textContent = fmtCatRange(25, 40);
+            if (info2) info2.textContent = fmtCatRange(41, 65);
+            if (info3) info3.textContent = fmtCatRange(66, 80);
+            if (info4) info4.textContent = fmtCatRange(80, 100);
+            if (info5) info5.textContent = fmtCatRange(100, null);
+
+            if (probability === 0 && (cloudCover >= 100 || uvIndex <= 0 || solarGeom.elevDeg <= 0)) {
+                els.vortexVisibilityBadge.textContent = t('visNone');
+                els.vortexVisibilityBadge.className = 'text-slate-600 font-bold';
+            } else if (surfaceObj.dust < 0.25) {
+                els.vortexVisibilityBadge.textContent = t('visClearAir');
+                els.vortexVisibilityBadge.className = 'text-sky-700 font-bold';
+            } else if (surfaceObj.dust < 0.65) {
+                els.vortexVisibilityBadge.textContent = t('visLightDust');
+                els.vortexVisibilityBadge.className = 'text-amber-700 font-bold';
+            } else {
+                els.vortexVisibilityBadge.textContent = t('visDenseDust');
+                els.vortexVisibilityBadge.className = 'text-orange-800 font-bold';
+            }
+
+            const localizedCountry = getLocalizedCountryName(countryObj);
+            const vars = {
+                time: els.timeOfDayVal.textContent,
+                country: `${countryObj.flag} ${localizedCountry}`,
+                air: formatTemp(airTemp, 1),
+                prob: probability,
+                dt: formatDeltaT(deltaT),
+                gnd: formatTemp(estGroundTemp, 1),
+                wind: formatWind(windKmh),
+                uv: uvIndex.toFixed(1)
+            };
+
+            let stroke = '#0284c7';
+            let badgeClass = '';
+            let badgeText = '';
+            let template = '';
+
+            if (solarGeom.elevDeg <= 0) {
+                stroke = '#334155';
+                badgeClass = 'bg-slate-800 text-sky-200 border-slate-600';
+                badgeText = t('riskNight');
+                template = t('sumNight');
+            } else if (cloudCover >= 100) {
+                stroke = '#64748b';
+                badgeClass = 'bg-slate-200 text-slate-800 border-slate-400';
+                badgeText = t('riskOvercast');
+                template = t('sumOvercast');
+            } else if (uvIndex <= 0) {
+                stroke = '#64748b';
+                badgeClass = 'bg-slate-100 text-slate-700 border-slate-300';
+                badgeText = t('riskZeroUv');
+                template = t('sumZeroUv');
+            } else if (probability < 20) {
+                stroke = '#94a3b8';
+                badgeClass = 'bg-slate-100 text-slate-700 border-slate-300';
+                badgeText = t('riskVeryLow');
+                template = t('sumVeryLow');
+            } else if (probability < 42) {
+                stroke = '#eab308';
+                badgeClass = 'bg-yellow-50 text-yellow-800 border-yellow-300';
+                badgeText = t('riskLow');
+                template = t('sumLow');
+            } else if (probability < 68) {
+                stroke = '#f97316';
+                badgeClass = 'bg-orange-50 text-orange-800 border-orange-300';
+                badgeText = t('riskModerate');
+                template = t('sumModerate');
+            } else if (probability < 85) {
+                stroke = '#ea580c';
+                badgeClass = 'bg-orange-100 text-orange-900 border-orange-400';
+                badgeText = t('riskHigh');
+                template = t('sumHigh');
+            } else {
+                stroke = '#dc2626';
+                badgeClass = 'bg-red-100 text-red-900 border-red-400';
+                badgeText = t('riskExtreme');
+                template = t('sumExtreme');
+            }
+
+            let summary = template;
+            Object.keys(vars).forEach(k => {
+                summary = summary.split(`{${k}}`).join(vars[k]);
+            });
+
+            els.gaugeArc.style.stroke = stroke;
+            els.riskBadge.className = `px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wide border transition-colors ${badgeClass}`;
+            els.riskBadge.textContent = badgeText;
+            els.forecastSummary.textContent = summary;
+        }
+
+        function resetDefaults() {
+            els.countrySearch.value = '';
+            populateCountrySelect('');
+            els.countrySelect.value = 'US';
+            els.monthSelect.value = '5';
+            updateDayOptions(21);
+            els.timeOfDay.value = 14.5;
+            els.airTemp.value = 34.0;
+            els.uvIndex.value = 9.5;
+            els.cloudCover.value = 10;
+            els.windSpeedKmh.value = 12;
+            els.humidity.value = 18;
+            els.surfaceSearch.value = '';
+            populateSurfaceSelect('');
+            els.surfaceType.value = 'desert_fine_sand';
+            els.terrainType.value = 'alluvial_plain';
+            updateForecast();
+        }
+
+        // Event Listeners
+        [els.countrySelect, els.daySelect, els.timeOfDay, els.airTemp, els.uvIndex, els.cloudCover, els.windSpeedKmh, els.humidity, els.surfaceType, els.terrainType].forEach(el => {
+            el.addEventListener('input', updateForecast);
+            el.addEventListener('change', updateForecast);
+        });
+
+        els.monthSelect.addEventListener('change', () => {
+            updateDayOptions();
+            updateForecast();
+        });
+
+        els.countrySearch.addEventListener('input', (e) => {
+            populateCountrySelect(e.target.value);
+            updateForecast();
+        });
+
+        els.surfaceSearch.addEventListener('input', (e) => {
+            populateSurfaceSelect(e.target.value);
+            updateForecast();
+        });
+
+        /**
+         * ============================================================================
+         * 8. LIVE CONVECTIVE VORTEX & DYNAMIC GROUND TEXTURE CANVAS ANIMATION
+         * ============================================================================
+         */
+        const canvas = document.getElementById('vortexCanvas');
+        const ctx = canvas.getContext('2d');
+        let vortexParticles = [];
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function initParticles() {
+            vortexParticles = [];
+            for (let i = 0; i < 135; i++) {
+                vortexParticles.push({
+                    y: Math.random(),
+                    angle: Math.random() * Math.PI * 2,
+                    speedY: 0.0045 + Math.random() * 0.0095,
+                    size: 1.2 + Math.random() * 2.6,
+                    radialOffset: 0.55 + Math.random() * 0.65,
+                    isDebris: i % 9 === 0,
+                    spinDir: 1
+                });
+            }
+        }
+
+        function drawDynamicGround(width, height) {
+            const groundTop = height - 22;
+            const [r, g, b] = simState.dustColor;
+            const pat = simState.surfacePattern;
+
+            // Base ground fill
+            const groundGrad = ctx.createLinearGradient(0, groundTop, 0, height);
+            groundGrad.addColorStop(0, `rgb(${Math.min(255, r + 15)}, ${Math.min(255, g + 15)}, ${Math.min(255, b + 15)})`);
+            groundGrad.addColorStop(1, `rgb(${Math.max(0, r - 28)}, ${Math.max(0, g - 28)}, ${Math.max(0, b - 28)})`);
+            ctx.fillStyle = groundGrad;
+            ctx.fillRect(0, groundTop, width, 22);
+
+            // Surface-specific ground details
+            ctx.save();
+            if (pat === 'dunes') {
+                ctx.fillStyle = `rgba(${Math.max(0, r - 35)}, ${Math.max(0, g - 35)}, ${Math.max(0, b - 35)}, 0.45)`;
+                ctx.beginPath();
+                ctx.moveTo(0, groundTop + 3);
+                ctx.quadraticCurveTo(width * 0.25, groundTop - 4, width * 0.5, groundTop + 2);
+                ctx.quadraticCurveTo(width * 0.75, groundTop + 7, width, groundTop);
+                ctx.lineTo(width, height);
+                ctx.lineTo(0, height);
+                ctx.closePath();
+                ctx.fill();
+            } else if (pat === 'cracked') {
+                ctx.strokeStyle = `rgba(${Math.max(0, r - 55)}, ${Math.max(0, g - 55)}, ${Math.max(0, b - 55)}, 0.65)`;
+                ctx.lineWidth = 1;
+                for (let x = 12; x < width; x += 26) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, groundTop + 2);
+                    ctx.lineTo(x + 6, groundTop + 10);
+                    ctx.lineTo(x - 4, groundTop + 18);
+                    ctx.stroke();
+                }
+            } else if (pat === 'furrows') {
+                ctx.strokeStyle = `rgba(${Math.max(0, r - 45)}, ${Math.max(0, g - 45)}, ${Math.max(0, b - 45)}, 0.55)`;
+                ctx.lineWidth = 2;
+                for (let y = groundTop + 5; y < height; y += 5) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(width, y);
+                    ctx.stroke();
+                }
+            } else if (pat === 'gravel') {
+                ctx.fillStyle = `rgba(${Math.max(0, r - 50)}, ${Math.max(0, g - 50)}, ${Math.max(0, b - 50)}, 0.6)`;
+                for (let i = 0; i < 36; i++) {
+                    const gx = (i * 37) % width;
+                    const gy = groundTop + 3 + ((i * 13) % 16);
+                    ctx.beginPath();
+                    ctx.arc(gx, gy, 1.6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else if (pat === 'asphalt') {
+                ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+                ctx.setLineDash([10, 8]);
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(0, groundTop + 11);
+                ctx.lineTo(width, groundTop + 11);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            } else if (pat === 'grass') {
+                ctx.strokeStyle = `rgba(${Math.max(0, r - 25)}, ${Math.min(255, g + 25)}, ${Math.max(0, b - 20)}, 0.85)`;
+                ctx.lineWidth = 1.4;
+                for (let gx = 6; gx < width; gx += 12) {
+                    ctx.beginPath();
+                    ctx.moveTo(gx, groundTop + 4);
+                    ctx.lineTo(gx - 2, groundTop - 3);
+                    ctx.moveTo(gx + 3, groundTop + 4);
+                    ctx.lineTo(gx + 5, groundTop - 2);
+                    ctx.stroke();
+                }
+            } else if (pat === 'wet') {
+                ctx.fillStyle = 'rgba(186, 230, 253, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(width * 0.32, groundTop + 10, 26, 4, 0, 0, Math.PI * 2);
+                ctx.ellipse(width * 0.72, groundTop + 13, 22, 3.5, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (pat === 'snow') {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.fillRect(0, groundTop, width, 6);
+            }
+            ctx.restore();
+        }
+
+        function animateVortex() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const width = rect.width;
+            const height = rect.height;
+
+            ctx.clearRect(0, 0, width, height);
+            drawDynamicGround(width, height);
+
+            const intensity = simState.probability / 100;
+
+            if (intensity <= 0.01) {
+                ctx.fillStyle = simState.solarElevationDeg <= 0 ? 'rgba(226, 232, 240, 0.85)' : 'rgba(51, 65, 85, 0.75)';
+                ctx.font = '600 11px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(t('canvasNoVortex'), width / 2, height / 2 - 6);
+                requestAnimationFrame(animateVortex);
+                return;
+            }
+
+            const timeSec = performance.now() * 0.001;
+            const funnelHeight = height * (0.45 + intensity * 0.42);
+            const baseRadius = 8 + intensity * 12;
+            const topRadius = 22 + intensity * 28;
+            const driftX = Math.sin(timeSec * 0.9) * (10 + intensity * 14);
+            const centerX = width / 2 + driftX;
+            const groundY = height - 22;
+
+            const [r, g, b] = simState.dustColor;
+            const alphaBase = Math.max(0.22, simState.dustAvailability * 0.9);
+
+            // Outer turbulent dust sheath
+            const outerGrad = ctx.createLinearGradient(centerX, groundY, centerX, groundY - funnelHeight);
+            outerGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(alphaBase * 0.45).toFixed(2)})`);
+            outerGrad.addColorStop(0.55, `rgba(${r}, ${g}, ${b}, ${(alphaBase * 0.22).toFixed(2)})`);
+            outerGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+
+            ctx.beginPath();
+            ctx.moveTo(centerX - baseRadius * 1.25, groundY);
+            ctx.quadraticCurveTo(centerX - (baseRadius + topRadius) * 0.52, groundY - funnelHeight * 0.48, centerX - topRadius * 1.18, groundY - funnelHeight);
+            ctx.lineTo(centerX + topRadius * 1.18, groundY - funnelHeight);
+            ctx.quadraticCurveTo(centerX + (baseRadius + topRadius) * 0.52, groundY - funnelHeight * 0.48, centerX + baseRadius * 1.25, groundY);
+            ctx.closePath();
+            ctx.fillStyle = outerGrad;
+            ctx.fill();
+
+            // Inner high-density vortex core
+            const coreGrad = ctx.createLinearGradient(centerX, groundY, centerX, groundY - funnelHeight * 0.92);
+            coreGrad.addColorStop(0, `rgba(${Math.max(0, r - 25)}, ${Math.max(0, g - 25)}, ${Math.max(0, b - 25)}, ${(alphaBase * 0.52).toFixed(2)})`);
+            coreGrad.addColorStop(0.65, `rgba(${r}, ${g}, ${b}, ${(alphaBase * 0.26).toFixed(2)})`);
+            coreGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+
+            ctx.beginPath();
+            ctx.moveTo(centerX - baseRadius * 0.55, groundY);
+            ctx.quadraticCurveTo(centerX - (baseRadius + topRadius) * 0.24, groundY - funnelHeight * 0.45, centerX - topRadius * 0.48, groundY - funnelHeight * 0.92);
+            ctx.lineTo(centerX + topRadius * 0.48, groundY - funnelHeight * 0.92);
+            ctx.quadraticCurveTo(centerX + (baseRadius + topRadius) * 0.24, groundY - funnelHeight * 0.45, centerX + baseRadius * 0.55, groundY);
+            ctx.closePath();
+            ctx.fillStyle = coreGrad;
+            ctx.fill();
+
+            // Helical spiral streamlines wrapping up the funnel
+            const spinSpeed = 3.2 + intensity * 5.5 + (simState.windKmh * 0.08);
+            for (let strand = 0; strand < 3; strand++) {
+                ctx.beginPath();
+                const phaseOffset = strand * ((Math.PI * 2) / 3);
+                for (let step = 0; step <= 28; step++) {
+                    const hNorm = step / 28;
+                    const currY = groundY - hNorm * funnelHeight * 0.94;
+                    const currRadius = (baseRadius + (topRadius - baseRadius) * Math.pow(hNorm, 0.85)) * 0.92;
+                    const sway = Math.sin(hNorm * Math.PI * 2 + timeSec * 2.2) * (4 * hNorm);
+                    const theta = hNorm * 11.5 - timeSec * spinSpeed * 0.85 + phaseOffset;
+                    const sx = centerX + sway + Math.cos(theta) * currRadius;
+                    if (step === 0) ctx.moveTo(sx, currY);
+                    else ctx.lineTo(sx, currY);
+                }
+                ctx.strokeStyle = `rgba(${Math.min(255, r + 35)}, ${Math.min(255, g + 35)}, ${Math.min(255, b + 35)}, ${(alphaBase * 0.34).toFixed(2)})`;
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+            }
+
+            // Ground-level radial dust collar / skirt
+            const collarGrad = ctx.createRadialGradient(centerX, groundY, 2, centerX, groundY, baseRadius * 2.4);
+            collarGrad.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${(alphaBase * 0.55).toFixed(2)})`);
+            collarGrad.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+            ctx.fillStyle = collarGrad;
+            ctx.beginPath();
+            ctx.ellipse(centerX, groundY, baseRadius * 2.4, 6 + intensity * 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            const activeCount = Math.floor(vortexParticles.length * (0.28 + intensity * 0.72));
+
+            for (let i = 0; i < activeCount; i++) {
+                const p = vortexParticles[i];
+                p.y -= p.speedY * (0.6 + intensity * 1.15);
+                p.angle += spinSpeed * 0.026 * p.spinDir;
+
+                if (p.y < 0) {
+                    p.y = 1;
+                    p.angle = Math.random() * Math.PI * 2;
+                }
+
+                const hNorm = 1 - p.y;
+                const currY = groundY - hNorm * funnelHeight;
+                const currRadius = baseRadius + (topRadius - baseRadius) * Math.pow(hNorm, 0.85);
+                const sway = Math.sin(hNorm * Math.PI * 2 + timeSec * 2.2) * (4 * hNorm);
+                const px = centerX + sway + Math.cos(p.angle) * currRadius * p.radialOffset;
+                const depthScale = 0.65 + 0.35 * Math.sin(p.angle);
+
+                ctx.beginPath();
+                if (p.isDebris) {
+                    ctx.ellipse(px, currY, p.size * 1.4 * depthScale, p.size * 0.65 * depthScale, p.angle, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(${Math.max(0, r - 40)}, ${Math.max(0, g - 40)}, ${Math.max(0, b - 40)}, ${(alphaBase * (1 - hNorm * 0.45)).toFixed(2)})`;
+                } else {
+                    ctx.arc(px, currY, p.size * depthScale, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(alphaBase * (1 - hNorm * 0.52) * depthScale).toFixed(2)})`;
+                }
+                ctx.fill();
+            }
+
+            requestAnimationFrame(animateVortex);
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function () {
+            populateLanguageSelect();
+            populateCountrySelect();
+            populateDateSelectors(false);
+            populateSurfaceSelect();
+            populateTerrainSelect();
+            initStarsAndClouds();
+            startShootingStarLoop();
+            requestAnimationFrame(animateCloudsLoop);
+            updateSettingsButtonsUI();
+            resizeCanvas();
+            initParticles();
+            updateForecast();
+            requestAnimationFrame(animateVortex);
+        };
+    </script>
+</body>
+</html>
